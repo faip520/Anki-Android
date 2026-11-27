@@ -74,6 +74,8 @@ import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.Whiteboard.Companion.createInstance
 import com.ichi2.anki.Whiteboard.OnPaintColorChangeListener
+import com.ichi2.anki.backend.stripHTMLAndSpecialFields
+import com.ichi2.anki.browser.CardBrowserViewModel
 import com.ichi2.anki.cardviewer.Gesture
 import com.ichi2.anki.cardviewer.ViewerCommand
 import com.ichi2.anki.common.annotations.NeedsTest
@@ -109,6 +111,9 @@ import com.ichi2.anki.multimedia.audio.AudioRecordingController.RecordingState
 import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.pages.PostRequestUri
 import com.ichi2.anki.pages.toIntent
+import com.ichi2.anki.previewer.TagPreviewMenu
+import com.ichi2.anki.quickaccess.QuickAccessDialog
+import com.ichi2.anki.quickaccess.QuickAccessStore
 import com.ichi2.anki.reviewer.ActionButtons
 import com.ichi2.anki.reviewer.AnswerButtons.Companion.getBackgroundColors
 import com.ichi2.anki.reviewer.AnswerButtons.Companion.getTextColors
@@ -158,6 +163,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
 import kotlin.coroutines.resume
 import com.ichi2.anki.common.android.R as CommonR
+import com.ichi2.anki.noteeditor.toIntent as noteEditorToIntent
 
 @Suppress("LeakingThis")
 @NeedsTest("#14709: Timebox shouldn't appear instantly when the Reviewer is opened")
@@ -790,6 +796,14 @@ open class Reviewer :
                 Timber.i("Reviewer:: Redo button pressed")
                 redo()
             }
+            R.id.action_search_cards -> {
+                Timber.i("Reviewer:: Search cards button pressed")
+                startActivity(
+                    Intent(this, CardBrowser::class.java)
+                        .putExtra(CardBrowser.EXTRA_OPEN_SEARCH, true)
+                        .putExtra(CardBrowserViewModel.EXTRA_ALL_DECKS, true),
+                )
+            }
             R.id.action_reset_card_progress -> {
                 Timber.i("Reviewer:: Reset progress button pressed")
                 showResetCardDialog()
@@ -806,6 +820,39 @@ open class Reviewer :
                 Timber.i("Reviewer:: Voice playback visibility set to %b", !isMicToolBarVisible)
                 // Check permission to record and request if not granted
                 openOrToggleMicToolbar()
+            }
+            R.id.action_copy_note_blank -> {
+                val card = currentCard ?: return true
+                val note = card.note(getColUnsafe)
+                val targetDeck = if (card.oDid != 0L) card.oDid else card.did
+                startActivity(
+                    NoteEditorDestination
+                        .CopyNote(
+                            deckId = targetDeck,
+                            fieldsText = "",
+                            noteTypeId = note.notetype.id,
+                            tags = note.tags,
+                        ).noteEditorToIntent(this),
+                )
+            }
+            R.id.action_add_quick_deck -> {
+                val deckId = parentDid
+                val name = getColUnsafe.decks.getLegacy(deckId)?.name
+                if (name != null) {
+                    QuickAccessDialog.prompt(this, R.string.quick_access_add_deck_title, name) { title ->
+                        QuickAccessStore(this).addDeck(title, deckId)
+                        showSnackbar(getString(R.string.quick_access_saved), Snackbar.LENGTH_SHORT)
+                    }
+                }
+            }
+            R.id.action_add_quick_card -> {
+                currentCard?.let { card ->
+                    val label = stripHTMLAndSpecialFields(card.question(getColUnsafe, true)).trim()
+                    QuickAccessDialog.prompt(this, R.string.quick_access_add_card_title, label) { title ->
+                        QuickAccessStore(this).addCard(title, card.id)
+                        showSnackbar(getString(R.string.quick_access_saved), Snackbar.LENGTH_SHORT)
+                    }
+                }
             }
             R.id.action_tag -> {
                 Timber.i("Reviewer:: Tag button pressed")
@@ -1381,10 +1428,19 @@ open class Reviewer :
             voicePlaybackIcon.setTitle(CommonString.menu_enable_voice_playback)
         }
 
+        addTagPreviewItems(menu)
+
         increaseHorizontalPaddingOfOverflowMenuIcons(menu)
         tintOverflowMenuIcons(menu, skipIf = { isFlagItem(it) })
 
         return super.onCreateOptionsMenu(menu)
+    }
+
+    /** Adds one overflow entry per tag on the current note. */
+    private fun addTagPreviewItems(menu: Menu) {
+        if (!colIsOpenUnsafe()) return
+        val tags = currentCard?.note(getColUnsafe)?.tags ?: return
+        TagPreviewMenu.addItems(this, menu, tags)
     }
 
     private fun setupFlags(subMenu: SubMenu) {
@@ -2143,6 +2199,12 @@ open class Reviewer :
          * Bundle key for the deck id to review.
          */
         const val EXTRA_DECK_ID = "deckId"
+
+        /** Finish the legacy Reviewer immediately after one card is answered. */
+        const val EXTRA_FINISH_AFTER_ONE_CARD = "finishAfterOneCard"
+
+        /** Card id returned by the one-card mode. */
+        const val EXTRA_ANSWERED_CARD_ID = "answeredCardId"
 
         private const val STATE_PREVIOUS_CARD_ID = "key_previous_card_id"
 

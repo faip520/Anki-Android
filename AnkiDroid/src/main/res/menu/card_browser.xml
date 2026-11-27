@@ -23,6 +23,9 @@
         android:id="@+id/action_save_search"
         android:title="@string/card_browser_list_my_searches_save"/>
     <item
+        android:id="@+id/action_save_quick_search"
+        android:title="@string/quick_access_save_search"/>
+    <item
         android:id="@+id/action_list_my_searches"
         android:title="@string/card_browser_list_my_searches"/>
     <item

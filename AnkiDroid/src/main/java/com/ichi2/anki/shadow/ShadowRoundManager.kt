@@ -23,6 +23,11 @@ class ShadowRoundManager(
 ) {
     private val store = ShadowRoundStore(context)
 
+    data class ShadowDeckPreparation(
+        val ready: Boolean,
+        val fullRebuild: Boolean,
+    )
+
     data class Snapshot(
         val deckCount: Int,
         val remainingCids: List<Long>,
@@ -90,27 +95,16 @@ class ShadowRoundManager(
                     currentSearch = update.searchString().ifBlank { preset.search },
                 )
             }
-        // Saved card ids take priority. If there is no checkpoint, use the
-        // preset's canonical search; only fall back to the deck's current
-        // configuration when the preset has no search.
+        // Once a checkpoint exists, it is the authoritative remaining set.
+        // A non-empty deck without a checkpoint is preserved by the caller
+        // instead of being rebuilt from the original search.
         val source =
             when {
-                preset.remainingCids.isNotEmpty() && snapshot.remainingCids.isNotEmpty() ->
-                    RebuildSource.CardIds(snapshot.remainingCids)
                 preset.remainingCids.isNotEmpty() ->
                     RebuildSource.CardIds(preset.remainingCids.toList())
                 preset.search.isNotBlank() -> RebuildSource.Search(preset.search)
                 else -> RebuildSource.CurrentSettings
             }
-        val updatedPreset =
-            if (source is RebuildSource.CardIds && snapshot.remainingCids.isNotEmpty()) {
-                preset.copy(remainingCids = snapshot.remainingCids.toSet())
-            } else {
-                preset
-            }
-        if (updatedPreset != preset) {
-            store.upsert(updatedPreset)
-        }
         val query =
             when (source) {
                 is RebuildSource.CardIds -> ShadowRoundEngine.cidSearch(source.cids)
@@ -118,7 +112,7 @@ class ShadowRoundManager(
                 RebuildSource.CurrentSettings -> snapshot.currentSearch
             }
         val conflicts = withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
-        return RebuildPlan(updatedPreset, source, conflicts)
+        return RebuildPlan(preset, source, conflicts)
     }
 
     /** Apply a prepared rebuild. When [clearConflicts], owner decks are saved then emptied first. */
@@ -200,6 +194,81 @@ class ShadowRoundManager(
                 remainingCids = emptySet(),
             ),
         )
+    }
+
+    /**
+     * Rebuild for the external intent sequence. A fresh rebuild ignores any
+     * saved card checkpoint; a resume rebuild uses it. Conflicting filtered
+     * decks have their remaining cards saved before being emptied.
+     */
+    suspend fun rebuildForSequence(
+        deckId: DeckId,
+        fresh: Boolean,
+    ): Boolean {
+        val preset = ensurePreset(deckId) ?: return false
+        if (fresh) {
+            if (preset.search.isBlank()) return false
+            val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
+            executeRebuild(
+                RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
+                clearConflicts = true,
+            )
+            store.upsert(preset.copy(remainingCids = emptySet()))
+        } else {
+            val plan = prepareRebuild(deckId) ?: return false
+            executeRebuild(plan, clearConflicts = true)
+        }
+        return withCol { ShadowRoundEngine.cardCount(this, deckId) > 0 }
+    }
+
+    /**
+     * Rebuild using the same saved progress path as the manual rebuild action,
+     * automatically choosing to save and empty conflicting filtered decks.
+     */
+    suspend fun prepareDeckForReview(deckId: DeckId): ShadowDeckPreparation {
+        val preset = ensurePreset(deckId) ?: return ShadowDeckPreparation(false, false)
+        val count = withCol { ShadowRoundEngine.cardCount(this, deckId) }
+        if (count > 0 && preset.remainingCids.isEmpty()) {
+            // The deck already contains its current progress, but no checkpoint
+            // has been saved yet. Rebuilding from the original search would
+            // re-add reviewed cards.
+            return ShadowDeckPreparation(true, false)
+        }
+        val plan = prepareRebuild(deckId) ?: return ShadowDeckPreparation(false, false)
+        val fullRebuild = plan.source is RebuildSource.Search
+        executeRebuild(plan, clearConflicts = true)
+        return ShadowDeckPreparation(
+            ready = withCol { ShadowRoundEngine.cardCount(this, deckId) > 0 },
+            fullRebuild = fullRebuild,
+        )
+    }
+
+    suspend fun autoRebuild(deckId: DeckId): Boolean = prepareDeckForReview(deckId).ready
+
+    /** Boolean readiness check for callers which must not inspect card counts. */
+    suspend fun hasCards(deckId: DeckId): Boolean = withCol { ShadowRoundEngine.cardCount(this, deckId) > 0 }
+
+    /** Rebuild for the manual long-press action; returns false when current progress is preserved. */
+    suspend fun rebuildForUi(deckId: DeckId): Boolean {
+        val preset = ensurePreset(deckId) ?: return false
+        val count = withCol { ShadowRoundEngine.cardCount(this, deckId) }
+        if (count > 0 && preset.remainingCids.isEmpty()) return false
+        val plan = prepareRebuild(deckId) ?: return false
+        executeRebuild(plan, clearConflicts = true)
+        return true
+    }
+
+    /** Complete a newly created filtered deck by reclaiming matching cards held elsewhere. */
+    suspend fun completeNewDeck(deckId: DeckId) {
+        val preset = ensurePreset(deckId) ?: return
+        if (preset.search.isBlank()) return
+        val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
+        if (conflicts.isEmpty()) return
+        executeRebuild(
+            RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
+            clearConflicts = true,
+        )
+        store.upsert(preset.copy(remainingCids = emptySet()))
     }
 
     /** Rebuild from the original preset search, ignoring any CID checkpoint. */

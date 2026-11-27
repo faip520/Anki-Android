@@ -877,8 +877,17 @@ abstract class AbstractFlashcardViewer :
                 stopCardMediaPlayer()
                 currentEase = rating
 
+                val answeredCardId = currentCard?.id ?: 0L
                 answerCardInner(rating)
-                updateCardAndRedraw()
+                if (intent?.getBooleanExtra(Reviewer.EXTRA_FINISH_AFTER_ONE_CARD, false) == true) {
+                    setResult(
+                        RESULT_OK,
+                        Intent().putExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, answeredCardId),
+                    )
+                    finish()
+                } else {
+                    updateCardAndRedraw()
+                }
             }
         }
 

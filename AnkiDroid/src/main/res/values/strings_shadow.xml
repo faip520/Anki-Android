@@ -56,4 +56,102 @@
     <string name="shadow_start_fresh_message">Saved progress will be discarded and the deck will be rebuilt from the settings on this screen.</string>
     <string name="shadow_empty_saved">Saved %1$d remaining cards, then emptied the deck.</string>
     <string name="shadow_rebuilt">Rebuilt the filtered deck.</string>
+    <string name="tag_preview_menu">Preview %1$s cards</string>
+    <string name="tag_preview_empty">No cards found for this tag</string>
+    <string name="note_editor_save_only">Save only</string>
+    <string name="quick_access_title">Quick access</string>
+    <string name="quick_access_searches">Quick searches</string>
+    <string name="quick_access_cards">Quick cards</string>
+    <string name="quick_access_empty">Save a browser search or add a card from its study/edit menu.</string>
+    <string name="quick_access_save_search">Save to quick searches</string>
+    <string name="quick_access_add_card">Add to quick cards</string>
+    <string name="quick_access_saved">Added to quick access</string>
+    <string name="quick_access_title_hint">Title</string>
+    <string name="quick_access_save_search_title">Save quick search</string>
+    <string name="quick_access_add_card_title">Add quick card</string>
+    <string name="quick_access_rename">Rename</string>
+    <string name="quick_access_rename_title">Rename shortcut</string>
+    <string name="quick_access_delete_title">Delete shortcut?</string>
+    <string name="quick_access_delete_message">Delete “%1$s”?</string>
+    <string name="quick_access_decks">Quick decks</string>
+    <string name="quick_access_add_deck">Add to quick decks</string>
+    <string name="quick_access_add_deck_title">Add quick deck</string>
+    <string name="note_editor_saved">Saved</string>
+    <string name="note_editor_delete_card">Delete card</string>
+    <string name="note_editor_delete_card_message">Delete this card? If it is the last card, its note will also be deleted.</string>
+    <string name="clean_html_button">Clean text</string>
+    <string name="clean_html_button_desc">Clean text in %1$s</string>
+    <string name="clean_html_none">No matching text to clean</string>
+    <string name="clean_html_done">Cleaned one HTML item</string>
+    <string name="clean_spacing_done">Added spaces around one token</string>
+    <string name="clean_punctuation_done">Removed one trailing punctuation mark</string>
+    <string name="context_menu_anki_card_label">Anki search</string>
+    <string name="reviewer_copy_note_blank">Copy note (blank)</string>
+    <string name="shadow_intent_catalog_title">External intents</string>
+    <string name="shadow_intent_catalog_button">External intent API</string>
+    <string name="shadow_intent_catalog_intro">This app accepts explicit Android intents from other apps.</string>
+    <string name="shadow_intent_catalog_component">Explicit component</string>
+    <string name="shadow_intent_catalog_action">Action</string>
+    <string name="shadow_intent_catalog_extra">Extra</string>
+    <string name="shadow_intent_catalog_behavior">Behavior</string>
+    <string name="shadow_intent_catalog_behavior_body">Reviews the every-time deck first, then the daily deck. Empty every-time decks are rebuilt. A completed daily deck is skipped until the next day. On a new day both decks are rebuilt from their original search.</string>
+    <string name="shadow_intent_catalog_decks">Fixed deck names</string>
+    <string name="shadow_intent_catalog_decks_body">🎉生活相关::离开每次
+🎉生活相关::离开每日</string>
+    <string name="shadow_intent_catalog_example">Kotlin example</string>
+    <string name="shadow_intent_catalog_note">Invocation note</string>
+    <string name="shadow_intent_catalog_note_body">Use an explicit ComponentName. The action and sequence extra are required. No custom URI scheme is registered.</string>
+    <string name="shadow_intent_unknown">Unknown or missing Shadow intent.</string>
+    <string name="shadow_intent_failed">The Shadow review sequence could not be started.</string>
+    <string name="shadow_intent_deck_missing">The required Shadow decks were not found.</string>
+    <string name="shadow_intent_cycle_title">mixed_decks_cycle</string>
+    <string name="shadow_intent_cycle_body">Loops through these decks one card at a time until the user exits:
+
+💗自我提升::1杂项(乱序)
+💗自我提升::2杂项(乱序)核心
+💗自我提升::3习惯
+💗自我提升::3习惯(核心)
+💗自我提升::忏悔
+AI::Agent开发
+Computer Common
+
+Each filtered deck is rebuilt from its saved progress before use; conflicting filtered decks are saved and emptied automatically. Regular decks follow the scheduler and are skipped when nothing is available. The next-deck index is kept across days.</string>
+    <string name="shadow_intent_arrive_home_title">arrive_home</string>
+    <string name="shadow_intent_arrive_home_body">Runs the leave-every-time and leave-daily sequence first, then reviews the family decks in order:
+
+🎉生活相关::家人everyday
+🎉生活相关::家人
+
+家人everyday is reviewed from its current progress; if it is empty it is rebuilt first. 家人 follows the normal scheduler and finishes today\'s available cards.</string>
+    <string name="shadow_intent_bedtime_title">bedtime</string>
+    <string name="shadow_intent_bedtime_body">Rebuilds and reviews every card in these filtered decks, in order:
+
+🎉生活相关::睡前
+💗佛法::心经
+
+Both decks are rebuilt before use. The sequence ends after the second deck is finished.</string>
+    <string name="shadow_progress_preserved">Current progress preserved; no rebuild was needed.</string>
+    <string name="shadow_intent_board_title">board_common_sense</string>
+    <string name="shadow_intent_board_body">Reviews the regular Common Sense deck collection according to the normal scheduler. No filtered deck is built and no scheduler work is forced.</string>
+    <string name="shadow_intent_alight_title">alight_composition</string>
+    <string name="shadow_intent_alight_body">Rebuilds the filtered 💗摄影::构图 deck using its saved progress, then reviews all its cards. If the deck is empty, the original filter is used to start a fresh round.</string>
+    <string name="shadow_normal_conflicts_title">Cards are held by filtered decks</string>
+    <string name="shadow_normal_conflicts_message">These filtered decks contain cards from this regular deck:
+
+%1$s
+
+Their progress will be saved and the decks will be emptied so the cards can be reviewed here.</string>
+    <string name="shadow_normal_conflicts_ack">Got it</string>
+    <string name="shadow_normal_conflicts_cleared">Saved and emptied filtered decks holding this deck\'s cards.</string>
+    <string name="shadow_clear_empty_progress_title">Deck is already empty</string>
+    <string name="shadow_clear_empty_progress_message">This filtered deck is empty, but %1$d saved cards of progress are still stored. Clearing it now will remove that progress.
+
+Clear the saved progress?</string>
+    <string name="shadow_clear_progress_confirm">Clear saved progress</string>
+    <string name="shadow_intent_lunch_title">lunch_malin</string>
+    <string name="shadow_intent_lunch_body">Reviews the regular 💗佛法::马林思维 deck collection according to the normal scheduler. Before opening it, any filtered decks holding its cards are saved and emptied after the standard acknowledgment.</string>
+    <string name="shadow_intent_dinner_title">dinner_computer_common</string>
+    <string name="shadow_intent_dinner_body">Reviews the regular Computer Common deck collection according to the normal scheduler. Before opening it, any filtered decks holding its cards are saved and emptied after the standard acknowledgment.</string>
+    <string name="shadow_intent_meditation_title">meditation</string>
+    <string name="shadow_intent_meditation_body">Prepares the filtered 💗佛法::入定核心 deck through Shadow and reviews it, then prepares and reviews 💗佛法::入定. A deck without cards after preparation is skipped.</string>
 </resources>

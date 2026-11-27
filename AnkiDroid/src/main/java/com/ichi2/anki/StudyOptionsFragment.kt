@@ -42,15 +42,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import anki.collection.OpChanges
 import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.backend.stripHTMLScriptAndStyleTags
 import com.ichi2.anki.common.crashreporting.CrashReportService
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.dialogs.customstudy.CustomStudyDialog
 import com.ichi2.anki.filtered.FilteredDeckOptionsFragment
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.Decks
 import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.anki.progress.observeProgress
+import com.ichi2.anki.quickaccess.QuickAccessDialog
+import com.ichi2.anki.quickaccess.QuickAccessStore
 import com.ichi2.anki.settings.Prefs
+import com.ichi2.anki.shadow.ShadowRoundUi
 import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.utils.doOnApplyWindowInsets
 import com.ichi2.anki.utils.ext.launchCollectionInViewLifecycleScope
@@ -95,6 +100,7 @@ class StudyOptionsFragment :
     /** Deck whose scroll position is held by the current or saved view. */
     // TODO: Include deckId in StudyOptionsState, and stop resetting scroll based on this
     private var displayedDeckId: DeckId? = null
+    private var normalConflictsCheckedForDeck: DeckId? = null
 
     private var descriptionLayoutBeforeResizing: DescriptionLayoutSettings? = null
 
@@ -103,10 +109,19 @@ class StudyOptionsFragment :
             if (v.id == R.id.studyoptions_start) {
                 Timber.i("StudyOptionsFragment:: start study button pressed")
                 val state = viewModel.state
-                if (state !is StudyOptionsState.Congrats) {
-                    parentFragmentManager.setStudyOptionsStudyResult()
-                } else {
+                if (state is StudyOptionsState.Congrats) {
                     showCustomStudyContextMenu()
+                } else {
+                    launchCatchingTask {
+                        if (!viewModel.isFilteredDeck) {
+                            ShadowRoundUi.prepareNormalDeckForReview(requireActivity(), viewModel.selectedDeckId)
+                            viewModel.refreshData()
+                        }
+                        val refreshedState = viewModel.state
+                        if (refreshedState !is StudyOptionsState.Empty && refreshedState !is StudyOptionsState.Congrats) {
+                            parentFragmentManager.setStudyOptionsStudyResult()
+                        }
+                    }
                 }
             }
         }
@@ -206,6 +221,18 @@ class StudyOptionsFragment :
     override fun onResume() {
         super.onResume()
         refreshInterface()
+        prepareNormalDeckIfNeeded()
+    }
+
+    private fun prepareNormalDeckIfNeeded() {
+        if (viewModel.isFilteredDeck) return
+        val deckId = viewModel.selectedDeckId
+        if (deckId == 0L || normalConflictsCheckedForDeck == deckId) return
+        normalConflictsCheckedForDeck = deckId
+        launchCatchingTask {
+            ShadowRoundUi.prepareNormalDeckForReview(requireActivity(), deckId)
+            viewModel.refreshData()
+        }
     }
 
     private fun closeStudyOptions(result: Int) {
@@ -271,6 +298,21 @@ class StudyOptionsFragment :
                             .getIntent(requireContext(), deckId)
                     Timber.i("Opening deck options for activity result")
                     onDeckOptionsActivityResult.launch(i)
+                }
+                return true
+            }
+            R.id.action_add_quick_deck -> {
+                val deckId = viewModel.selectedDeckId
+                launchCatchingTask {
+                    val name = withCol { decks.getLegacy(deckId)?.name } ?: return@launchCatchingTask
+                    QuickAccessDialog.prompt(
+                        requireContext(),
+                        R.string.quick_access_add_deck_title,
+                        name,
+                    ) { title ->
+                        QuickAccessStore(requireContext()).addDeck(title, deckId)
+                        showThemedToast(requireContext(), getString(R.string.quick_access_saved), false)
+                    }
                 }
                 return true
             }

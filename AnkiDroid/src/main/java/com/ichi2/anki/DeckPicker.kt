@@ -100,6 +100,7 @@ import com.ichi2.anki.android.back.exitViaDoubleTapBackCallback
 import com.ichi2.anki.android.input.ShortcutGroup
 import com.ichi2.anki.android.input.shortcut
 import com.ichi2.anki.android.view.locationInWindow
+import com.ichi2.anki.browser.CardBrowserViewModel
 import com.ichi2.anki.common.android.AdaptionUtil
 import com.ichi2.anki.common.android.animationDisabled
 import com.ichi2.anki.common.android.appContext
@@ -180,6 +181,7 @@ import com.ichi2.anki.reviewreminders.ScheduleRemindersFragment
 import com.ichi2.anki.servicelayer.ScopedStorageService
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.settings.enums.DayTheme
+import com.ichi2.anki.shadow.ShadowRoundUi
 import com.ichi2.anki.shareddeck.SharedDecksActivity
 import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
 import com.ichi2.anki.snackbar.SnackbarBuilder
@@ -1320,12 +1322,13 @@ open class DeckPicker :
             object : MenuItem.OnActionExpandListener {
                 // When SearchItem is expanded
                 override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-                    Timber.i("DeckPicker:: SearchItem opened")
-                    viewModel.updateDeckSearchExpanded(true)
-                    // Hide the floating action button if it is visible
-                    floatingActionMenu.hideFloatingActionButton()
-                    activeSnackBar?.anchorView = null
-                    return true
+                    Timber.i("DeckPicker:: SearchItem opened -> Card Browser")
+                    startActivity(
+                        Intent(this@DeckPicker, CardBrowser::class.java)
+                            .putExtra(CardBrowser.EXTRA_OPEN_SEARCH, true)
+                            .putExtra(CardBrowserViewModel.EXTRA_ALL_DECKS, true),
+                    )
+                    return false
                 }
 
                 // When SearchItem is collapsed
@@ -2121,8 +2124,14 @@ open class DeckPicker :
      * from the mSyncConflictResolutionListener if the first attempt determines that a full-sync is required.
      */
     override fun sync(conflict: ConflictResolution?) {
+        SyncDiagnostics.log(
+            "SYNC",
+            "DeckPicker.sync ENTER conflict=$conflict hkeyPresent=${!Prefs.hkey.isNullOrEmpty()}",
+        )
+        SyncDiagnostics.logNetwork("sync-button")
         val hkey = Prefs.hkey
         if (hkey.isNullOrEmpty()) {
+            SyncDiagnostics.log("SYNC", "DeckPicker.sync ABORT not-logged-in")
             Timber.w("User not logged in")
             pullToSyncWrapper.isRefreshing = false
             showSyncErrorDialog(SyncErrorDialog.Type.DIALOG_USER_NOT_LOGGED_IN_SYNC)
@@ -2452,7 +2461,15 @@ open class DeckPicker :
 
     private fun openReviewer() {
         Timber.i("Opening Reviewer")
-        reviewLauncher.navigate(ReviewDeckDestination.CurrentDeck)
+        launchCatchingTask {
+            val deckId = withCol { decks.selected() }
+            val isFiltered = withCol { decks.isFiltered(deckId) }
+            if (!isFiltered && deckId != 0L) {
+                ShadowRoundUi.prepareNormalDeckForReview(this@DeckPicker, deckId)
+                updateDeckList()
+            }
+            reviewLauncher.navigate(ReviewDeckDestination.CurrentDeck)
+        }
     }
 
     private fun createSubDeckDialog(did: DeckId) {

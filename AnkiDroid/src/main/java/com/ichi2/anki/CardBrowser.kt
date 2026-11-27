@@ -657,6 +657,7 @@ open class CardBrowser :
             options = launchOptions,
             isFragmented = fragmented,
             initialDeckId = intent?.getLongExtra(CardBrowserViewModel.EXTRA_DECK_ID),
+            initialAllDecks = intent?.getBooleanExtra(CardBrowserViewModel.EXTRA_ALL_DECKS, false) == true,
         ),
         defaultViewModelCreationExtras,
     )[CardBrowserViewModel::class.java]
@@ -732,6 +733,9 @@ open class CardBrowser :
     // endregion
 
     companion object {
+        /** If true, the browser expands its search UI once the screen is ready. */
+        const val EXTRA_OPEN_SEARCH = "open_search_on_launch"
+
         // Keys for saving pane weights in SharedPreferences
         private const val PREF_CARD_BROWSER_PANE_WEIGHT = "cardBrowserPaneWeight"
         private const val PREF_NOTE_EDITOR_PANE_WEIGHT = "cardBrowserNoteEditorPaneWeight"

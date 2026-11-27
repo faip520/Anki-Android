@@ -34,6 +34,11 @@
         android:icon="@drawable/ic_tune_white"
         ankidroid:showAsAction="always"/>
     <item
+        android:id="@+id/action_add_quick_deck"
+        android:icon="@drawable/ic_star_border_white"
+        android:title="@string/quick_access_add_deck"
+        ankidroid:showAsAction="never"/>
+    <item
         android:id="@+id/action_unbury"
         tools:title="Unbury"
         android:visibility = "gone"/>

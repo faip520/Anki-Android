@@ -104,6 +104,35 @@ object ShadowRoundEngine {
     }
 
     /**
+     * Filtered decks which currently hold cards whose home deck is [deckId] or
+     * one of its subdecks. Used before reviewing a regular deck, whose scheduler
+     * view cannot see cards currently borrowed by filtered decks.
+     */
+    fun findNormalDeckConflicts(
+        col: Collection,
+        deckId: DeckId,
+    ): List<ShadowConflict> {
+        val deckIds = col.decks.deckAndChildIds(deckId)
+        if (deckIds.isEmpty()) return emptyList()
+        val idList = deckIds.joinToString(",")
+        val conflicts = mutableListOf<ShadowConflict>()
+        col.db
+            .query(
+                "SELECT did, COUNT(*) FROM cards " +
+                    "WHERE odid IN ($idList) AND did != odid AND odid != 0 " +
+                    "GROUP BY did",
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val did = cursor.getLong(0)
+                    if (!col.decks.isFiltered(did)) continue
+                    val name = col.decks.getLegacy(did)?.name ?: "Filtered deck $did"
+                    conflicts += ShadowConflict(did, name, cursor.getInt(1))
+                }
+            }
+        return conflicts.sortedByDescending { it.cardCount }
+    }
+
+    /**
      * Build (or rebuild) the filtered deck for [preset], using [query].
      * A single random search term is used so the whole round is one permutation.
      */

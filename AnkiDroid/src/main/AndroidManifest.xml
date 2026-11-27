@@ -311,6 +311,23 @@
             android:configChanges="keyboardHidden|orientation|screenSize"
             />
         <activity
+            android:name=".shadow.intent.ShadowIntentActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:theme="@style/Theme.AppCompat.Transparent.NoActionBar">
+            <intent-filter>
+                <action android:name="com.ichi2.anki.shadow.action.RUN_SEQUENCE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".shadow.intent.ShadowIntentCatalogActivity"
+            android:label="@string/shadow_intent_catalog_title"
+            android:exported="false"
+            android:parentActivityName=".shadow.RandomRoundsActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize" />
+        <activity
             android:name="com.ichi2.anki.StudyOptionsActivity"
             android:exported="false"
             android:configChanges="keyboardHidden|screenSize"
@@ -423,7 +440,7 @@
             android:name="com.ichi2.anki.AnkiCardContextMenuAction"
             android:label="@string/context_menu_anki_card_label"
             android:enabled="true"
-            android:targetActivity=".IntentHandler2"
+            android:targetActivity="com.ichi2.anki.CardBrowser"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />

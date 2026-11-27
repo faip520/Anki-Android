@@ -207,6 +207,9 @@ open class AnkiDroidApp :
             LogType.PRODUCTION -> Timber.plant(ProductionCrashReportingTree())
         }
         Timber.plant(ReminderLogTree(this))
+        SyncDiagnostics.init(this)
+        Timber.plant(SyncDiagnostics.FileLogTree())
+        Timber.i("Sync diagnostics file: %s", SyncDiagnostics.filePath())
         if (BuildConfig.ENABLE_LEAK_CANARY && !isRobolectric) {
             LeakCanaryConfiguration.setInitialConfigFor(this)
         } else {

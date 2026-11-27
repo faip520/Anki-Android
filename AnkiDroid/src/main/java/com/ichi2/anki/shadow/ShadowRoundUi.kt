@@ -7,6 +7,7 @@ package com.ichi2.anki.shadow
 
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.libanki.DeckId
@@ -26,18 +27,38 @@ object ShadowRoundUi {
         deckId: DeckId,
     ): Boolean {
         val manager = ShadowRoundManager(activity)
-        val plan = manager.prepareRebuild(deckId) ?: return false
-        var clearConflicts = false
-        if (plan.conflicts.isNotEmpty()) {
-            when (askConflicts(activity, plan.conflicts)) {
-                ConflictAction.CANCEL -> return false
-                ConflictAction.CONTINUE -> Unit
-                ConflictAction.SAVE_CLEAR -> clearConflicts = true
-            }
-        }
-        manager.executeRebuild(plan, clearConflicts)
-        showThemedToast(activity, activity.getString(R.string.shadow_rebuilt), false)
+        val rebuilt = manager.rebuildForUi(deckId)
+        val message = if (rebuilt) R.string.shadow_rebuilt else R.string.shadow_progress_preserved
+        showThemedToast(activity, activity.getString(message), false)
         return true
+    }
+
+    /**
+     * Before opening a regular deck, reclaim cards currently borrowed by filtered
+     * decks. The dialog is informational and cannot be cancelled.
+     */
+    suspend fun prepareNormalDeckForReview(
+        activity: FragmentActivity,
+        deckId: DeckId,
+    ) {
+        val conflicts = withCol { ShadowRoundEngine.findNormalDeckConflicts(this, deckId) }
+        if (conflicts.isEmpty()) return
+
+        val details = conflicts.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
+        suspendCancellableCoroutine { continuation ->
+            AlertDialog
+                .Builder(activity)
+                .setTitle(R.string.shadow_normal_conflicts_title)
+                .setMessage(activity.getString(R.string.shadow_normal_conflicts_message, details))
+                .setPositiveButton(R.string.shadow_normal_conflicts_ack) { _, _ ->
+                    if (continuation.isActive) continuation.resume(Unit)
+                }.setCancelable(false)
+                .show()
+        }
+
+        val manager = ShadowRoundManager(activity)
+        conflicts.forEach { conflict -> manager.emptyAndSave(conflict.deckId) }
+        showThemedToast(activity, activity.getString(R.string.shadow_normal_conflicts_cleared), false)
     }
 
     /** Saves the remaining cards of [deckId], then empties it. */
@@ -45,34 +66,36 @@ object ShadowRoundUi {
         activity: FragmentActivity,
         deckId: DeckId,
     ) {
-        val saved = ShadowRoundManager(activity).emptyAndSave(deckId)
+        val manager = ShadowRoundManager(activity)
+        val preset = manager.presetForDeck(deckId)
+        val currentCards = withCol { ShadowRoundEngine.cardCount(this, deckId) }
+        if (currentCards == 0 && preset?.remainingCids?.isNotEmpty() == true) {
+            val confirmed =
+                suspendCancellableCoroutine { continuation ->
+                    AlertDialog
+                        .Builder(activity)
+                        .setTitle(R.string.shadow_clear_empty_progress_title)
+                        .setMessage(
+                            activity.getString(
+                                R.string.shadow_clear_empty_progress_message,
+                                preset.remainingCids.size,
+                            ),
+                        ).setPositiveButton(R.string.shadow_clear_progress_confirm) { _, _ ->
+                            if (continuation.isActive) continuation.resume(true)
+                        }.setNegativeButton(R.string.shadow_cancel) { _, _ ->
+                            if (continuation.isActive) continuation.resume(false)
+                        }.setOnCancelListener {
+                            if (continuation.isActive) continuation.resume(false)
+                        }.show()
+                }
+            if (!confirmed) return
+        }
+
+        val saved = manager.emptyAndSave(deckId)
         showThemedToast(
             activity,
             activity.getString(R.string.shadow_empty_saved, saved),
             false,
         )
     }
-
-    private suspend fun askConflicts(
-        activity: FragmentActivity,
-        conflicts: List<ShadowConflict>,
-    ): ConflictAction =
-        suspendCancellableCoroutine { continuation ->
-            val details = conflicts.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
-            AlertDialog
-                .Builder(activity)
-                .setTitle(R.string.shadow_conflict_title)
-                .setMessage(activity.getString(R.string.shadow_conflict_message, details))
-                .setPositiveButton(R.string.shadow_clear_and_start) { _, _ ->
-                    if (continuation.isActive) continuation.resume(ConflictAction.SAVE_CLEAR)
-                }.setNeutralButton(R.string.shadow_continue_anyway) { _, _ ->
-                    if (continuation.isActive) continuation.resume(ConflictAction.CONTINUE)
-                }.setNegativeButton(R.string.shadow_cancel) { _, _ ->
-                    if (continuation.isActive) continuation.resume(ConflictAction.CANCEL)
-                }.setOnCancelListener {
-                    if (continuation.isActive) continuation.resume(ConflictAction.CANCEL)
-                }.show()
-        }
-
-    private enum class ConflictAction { SAVE_CLEAR, CONTINUE, CANCEL }
 }

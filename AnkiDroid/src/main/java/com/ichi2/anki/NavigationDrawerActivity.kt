@@ -7,17 +7,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.CallSuper
 import androidx.annotation.LayoutRes
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.ActionBarDrawerToggle
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ActivityCompat
@@ -27,7 +32,9 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.get
+import androidx.core.view.isVisible
 import androidx.core.view.size
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -38,11 +45,15 @@ import androidx.viewbinding.ViewBinding
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.navigation.NavigationView
 import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.NoteEditorFragment.Companion.NoteEditorCaller
+import com.ichi2.anki.browser.CardBrowserViewModel
+import com.ichi2.anki.browser.IdsFile
 import com.ichi2.anki.common.android.animationEnabled
 import com.ichi2.anki.common.destinations.BrowserDestination
 import com.ichi2.anki.common.destinations.DeferredNavigation
 import com.ichi2.anki.common.destinations.PreferencesDestination
+import com.ichi2.anki.common.destinations.ReviewDeckDestination
 import com.ichi2.anki.common.destinations.StatisticsDestination
 import com.ichi2.anki.common.destinations.navigate
 import com.ichi2.anki.common.destinations.toIntent
@@ -50,6 +61,13 @@ import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.storage.grantedStoragePermissions
 import com.ichi2.anki.common.utils.android.HandlerUtils
 import com.ichi2.anki.dialogs.help.HelpDialog
+import com.ichi2.anki.previewer.PreviewerFragment
+import com.ichi2.anki.quickaccess.QuickAccessDialog
+import com.ichi2.anki.quickaccess.QuickAccessFlowLayout
+import com.ichi2.anki.quickaccess.QuickAccessStore
+import com.ichi2.anki.quickaccess.QuickCard
+import com.ichi2.anki.quickaccess.QuickDeck
+import com.ichi2.anki.quickaccess.QuickSearch
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.workarounds.FullDraggableContainerFix
 import com.ichi2.utils.IntentUtil
@@ -70,6 +88,13 @@ abstract class NavigationDrawerActivity(
     // Navigation drawer list item entries
     lateinit var drawerLayout: DrawerLayout
     private var navigationView: NavigationView? = null
+    private var quickSearchGrid: QuickAccessFlowLayout? = null
+    private var quickCardGrid: QuickAccessFlowLayout? = null
+    private var quickDeckGrid: QuickAccessFlowLayout? = null
+    private var quickSearchHeader: TextView? = null
+    private var quickCardHeader: TextView? = null
+    private var quickDeckHeader: TextView? = null
+    private var quickAccessEmpty: TextView? = null
     lateinit var drawerToggle: ActionBarDrawerToggle
         private set
 
@@ -172,6 +197,36 @@ abstract class NavigationDrawerActivity(
                 menu.findItem(R.id.nav_stats)?.title = TR.statisticsTitle()
                 setupDrawerInsets(this)
             }
+        quickSearchGrid = drawerLayout.findViewById(R.id.quick_search_grid)
+        quickCardGrid = drawerLayout.findViewById(R.id.quick_card_grid)
+        quickDeckGrid = drawerLayout.findViewById(R.id.quick_deck_grid)
+        quickSearchHeader = drawerLayout.findViewById(R.id.quick_search_header)
+        quickCardHeader = drawerLayout.findViewById(R.id.quick_card_header)
+        quickDeckHeader = drawerLayout.findViewById(R.id.quick_deck_header)
+        quickAccessEmpty = drawerLayout.findViewById(R.id.quick_access_empty)
+        quickSearchGrid?.onShowActions = ::showShortcutActions
+        quickCardGrid?.onShowActions = ::showShortcutActions
+        quickDeckGrid?.onShowActions = ::showShortcutActions
+        quickSearchGrid?.onDragStateChanged = ::onQuickDragStateChanged
+        quickCardGrid?.onDragStateChanged = ::onQuickDragStateChanged
+        quickDeckGrid?.onDragStateChanged = ::onQuickDragStateChanged
+        quickSearchGrid?.onOrderChanged = { views ->
+            QuickAccessStore(this).reorderSearches(views.mapNotNull { (it.tag as? QuickSearch)?.id })
+        }
+        quickCardGrid?.onOrderChanged = { views ->
+            QuickAccessStore(this).reorderCards(views.mapNotNull { (it.tag as? QuickCard)?.id })
+        }
+        quickDeckGrid?.onOrderChanged = { views ->
+            QuickAccessStore(this).reorderDecks(views.mapNotNull { (it.tag as? QuickDeck)?.id })
+        }
+        drawerLayout.findViewById<View>(R.id.quick_access_divider)?.doOnLayout { divider ->
+            val params = divider.layoutParams as android.view.ViewGroup.MarginLayoutParams
+            val inset = navigationView?.dividerInsetStart?.takeIf { it > 0 } ?: params.marginStart
+            params.marginStart = inset
+            params.marginEnd = inset
+            divider.layoutParams = params
+        }
+        refreshQuickAccess()
         val toolbar: Toolbar? = mainView.findViewById(R.id.toolbar)
         if (toolbar != null) {
             setSupportActionBar(toolbar)
@@ -208,6 +263,7 @@ abstract class NavigationDrawerActivity(
 
                 override fun onDrawerOpened(drawerView: View) {
                     super.onDrawerOpened(drawerView)
+                    refreshQuickAccess()
                     invalidateOptionsMenu()
                     drawerBackCallback.isEnabled = true
                 }
@@ -413,6 +469,162 @@ abstract class NavigationDrawerActivity(
             }
         closeDrawer()
         return true
+    }
+
+    /** Rebuilds the pinned search/card grids when the drawer opens or after an item is added. */
+    private fun refreshQuickAccess() {
+        val searchGrid = quickSearchGrid ?: return
+        val cardGrid = quickCardGrid ?: return
+        val store = QuickAccessStore(this)
+        val searches = store.searches()
+        val cards = store.cards()
+        val quickDecks = store.decks()
+        val deckGrid = quickDeckGrid ?: return
+
+        searchGrid.clear()
+        searches.forEach { entry ->
+            searchGrid.addShortcut(
+                shortcutButton(entry.title, entry) {
+                    startActivity(
+                        Intent(this, CardBrowser::class.java)
+                            .putExtra(CardBrowserViewModel.EXTRA_SEARCH_QUERY, entry.query)
+                            .putExtra(CardBrowserViewModel.EXTRA_ALL_DECKS, true)
+                            .putExtra(CardBrowser.EXTRA_OPEN_SEARCH, true),
+                    )
+                },
+            )
+        }
+        cardGrid.clear()
+        cards.forEach { entry ->
+            cardGrid.addShortcut(
+                shortcutButton(entry.label, entry) {
+                    val idsFile = IdsFile(IdsFile.getDirectory(this), listOf(entry.cardId), IdsFile.Purpose.PREVIEW)
+                    startActivity(PreviewerFragment.getIntent(this, idsFile, 0))
+                },
+            )
+        }
+
+        deckGrid.clear()
+        quickDecks.forEach { entry ->
+            deckGrid.addShortcut(
+                shortcutButton(entry.label, entry) {
+                    launchCatchingTask {
+                        val empty = withCol { decks.cardCount(entry.deckId) == 0 }
+                        if (empty) {
+                            withCol { decks.select(entry.deckId) }
+                            startActivity(Intent(this@NavigationDrawerActivity, StudyOptionsActivity::class.java))
+                        } else {
+                            startActivity(ReviewDeckDestination.ExternalLaunch(entry.deckId).toIntent(this@NavigationDrawerActivity))
+                        }
+                    }
+                },
+            )
+        }
+
+        quickSearchHeader?.isVisible = searches.isNotEmpty()
+        quickSearchGrid?.isVisible = searches.isNotEmpty()
+        quickCardHeader?.isVisible = cards.isNotEmpty()
+        quickCardGrid?.isVisible = cards.isNotEmpty()
+        quickDeckHeader?.isVisible = quickDecks.isNotEmpty()
+        deckGrid.isVisible = quickDecks.isNotEmpty()
+        quickAccessEmpty?.isVisible = searches.isEmpty() && cards.isEmpty() && quickDecks.isEmpty()
+    }
+
+    private fun shortcutButton(
+        label: String,
+        entry: Any,
+        onClick: () -> Unit,
+    ): TextView {
+        val density = resources.displayMetrics.density
+        val paddingH = (10 * density).toInt()
+        val paddingV = (6 * density).toInt()
+        val background =
+            GradientDrawable().apply {
+                cornerRadius = 8 * density
+                setColor(
+                    MaterialColors.getColor(
+                        this@NavigationDrawerActivity,
+                        com.google.android.material.R.attr.colorSurfaceVariant,
+                        Color.DKGRAY,
+                    ),
+                )
+            }
+        return TextView(this).apply {
+            tag = entry
+            text = label.take(80)
+            textSize = 12f
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(MaterialColors.getColor(this@NavigationDrawerActivity, CommonR.attr.navDrawerItemColor, Color.WHITE))
+            this.background = background
+            setPadding(paddingH, paddingV, paddingH, paddingV)
+            isClickable = true
+            setOnClickListener {
+                closeDrawer()
+                onClick()
+            }
+        }
+    }
+
+    private fun onQuickDragStateChanged(dragging: Boolean) {
+        drawerLayout.setDrawerLockMode(
+            if (dragging) DrawerLayout.LOCK_MODE_LOCKED_OPEN else DrawerLayout.LOCK_MODE_UNLOCKED,
+        )
+    }
+
+    private fun showShortcutActions(view: View) {
+        val entry = view.tag ?: return
+        val title =
+            when (entry) {
+                is QuickSearch -> entry.title
+                is QuickCard -> entry.label
+                else -> return
+            }
+        val options = arrayOf(getString(R.string.quick_access_rename), getString(R.string.shadow_delete))
+        AlertDialog
+            .Builder(this)
+            .setTitle(title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> renameShortcut(entry, title)
+                    1 -> deleteShortcut(entry, title)
+                }
+            }.show()
+    }
+
+    private fun renameShortcut(
+        entry: Any,
+        currentTitle: String,
+    ) {
+        QuickAccessDialog.prompt(this, R.string.quick_access_rename_title, currentTitle) { title ->
+            val store = QuickAccessStore(this)
+            when (entry) {
+                is QuickSearch -> store.renameSearch(entry.id, title)
+                is QuickCard -> store.renameCard(entry.id, title)
+                is QuickDeck -> store.renameDeck(entry.id, title)
+            }
+            refreshQuickAccess()
+        }
+    }
+
+    private fun deleteShortcut(
+        entry: Any,
+        title: String,
+    ) {
+        AlertDialog
+            .Builder(this)
+            .setTitle(R.string.quick_access_delete_title)
+            .setMessage(getString(R.string.quick_access_delete_message, title))
+            .setPositiveButton(R.string.shadow_delete) { _, _ ->
+                val store = QuickAccessStore(this)
+                when (entry) {
+                    is QuickSearch -> store.deleteSearch(entry.id)
+                    is QuickCard -> store.deleteCard(entry.id)
+                    is QuickDeck -> store.deleteDeck(entry.id)
+                }
+                refreshQuickAccess()
+            }.setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     protected fun openCardBrowser() {

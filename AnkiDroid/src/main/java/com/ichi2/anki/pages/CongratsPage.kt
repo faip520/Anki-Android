@@ -26,12 +26,15 @@ import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.common.destinations.DeckOptionsDestination
 import com.ichi2.anki.common.destinations.StudyOptionsDestination
 import com.ichi2.anki.common.destinations.navigate
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.dialogs.customstudy.CustomStudyDialog
 import com.ichi2.anki.dialogs.customstudy.CustomStudyDialog.CustomStudyAction
 import com.ichi2.anki.launchCatchingIO
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.anki.observability.undoableOp
+import com.ichi2.anki.quickaccess.QuickAccessDialog
+import com.ichi2.anki.quickaccess.QuickAccessStore
 import com.ichi2.anki.study.StudyAvailability
 import com.ichi2.anki.study.currentDeckStudyState
 import com.ichi2.anki.ui.internationalization.sentenceCase
@@ -148,8 +151,22 @@ class CongratsPage :
             inflateMenu(R.menu.congrats)
             menu.findItem(R.id.action_open_deck_options)?.title = TR.sentenceCase.deckOptions
             setOnMenuItemClickListener { item ->
-                if (item.itemId == R.id.action_open_deck_options) {
-                    viewModel.onDeckOptions()
+                when (item.itemId) {
+                    R.id.action_open_deck_options -> viewModel.onDeckOptions()
+                    R.id.action_add_quick_deck -> {
+                        launchCatchingTask {
+                            val deckId = withCol { decks.getCurrentId() }
+                            val name = withCol { decks.getLegacy(deckId)?.name } ?: return@launchCatchingTask
+                            QuickAccessDialog.prompt(
+                                requireContext(),
+                                R.string.quick_access_add_deck_title,
+                                name,
+                            ) { title ->
+                                QuickAccessStore(requireContext()).addDeck(title, deckId)
+                                showThemedToast(requireContext(), getString(R.string.quick_access_saved), false)
+                            }
+                        }
+                    }
                 }
                 true
             }

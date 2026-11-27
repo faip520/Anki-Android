@@ -13,6 +13,7 @@ import anki.decks.FilteredDeckForUpdate
 import anki.decks.filteredDeckForUpdate
 import anki.search.SearchNode
 import anki.search.searchNode
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.exception.InvalidSearchException
@@ -23,6 +24,7 @@ import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.SearchJoiner
 import com.ichi2.anki.observability.undoableOp
+import com.ichi2.anki.shadow.ShadowRoundManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -272,20 +274,30 @@ class FilteredDeckOptionsViewModel(
         state.update { currentState().copy(isBuildingBrowserSearch = true) }
         val newFilterForUpdate = currentState().asBackendData()
         viewModelScope.launch {
-            undoableOp<OpChangesWithId> {
-                val safeAddUpdateResult = safeAddOrUpdateFilteredDeck(newFilterForUpdate)
-                if (safeAddUpdateResult.isSuccess) {
-                    state.update { DeckBuilt }
-                    safeAddUpdateResult.getOrThrow()
-                } else {
-                    state.update {
-                        currentState().copy(
-                            throwable = safeAddUpdateResult.exceptionOrNull(),
-                            isBuildingBrowserSearch = false,
-                        )
+            var built = false
+            val changes =
+                undoableOp<OpChangesWithId> {
+                    val safeAddUpdateResult = safeAddOrUpdateFilteredDeck(newFilterForUpdate)
+                    if (safeAddUpdateResult.isSuccess) {
+                        built = true
+                        safeAddUpdateResult.getOrThrow()
+                    } else {
+                        state.update {
+                            currentState().copy(
+                                throwable = safeAddUpdateResult.exceptionOrNull(),
+                                isBuildingBrowserSearch = false,
+                            )
+                        }
+                        OpChangesWithId.getDefaultInstance()
                     }
-                    OpChangesWithId.getDefaultInstance()
                 }
+            if (built) {
+                if (newFilterForUpdate.id == 0L && changes.id != 0L) {
+                    runCatching {
+                        ShadowRoundManager(AnkiDroidApp.instance).completeNewDeck(changes.id)
+                    }.onFailure { Timber.w(it, "Unable to complete a new filtered deck") }
+                }
+                state.update { DeckBuilt }
             }
         }
     }

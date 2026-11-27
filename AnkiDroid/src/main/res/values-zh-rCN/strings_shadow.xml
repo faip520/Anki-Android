@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_menu_anki_card_label">Anki 搜索</string>
+    <string name="shadow_intent_catalog_title">外部意图</string>
+    <string name="shadow_intent_catalog_button">外部意图说明</string>
+    <string name="shadow_intent_catalog_intro">本应用支持其他 App 通过显式 Android Intent 调用以下功能。</string>
+    <string name="shadow_intent_catalog_component">显式组件</string>
+    <string name="shadow_intent_catalog_action">Action</string>
+    <string name="shadow_intent_catalog_extra">Extra</string>
+    <string name="shadow_intent_catalog_behavior">行为</string>
+    <string name="shadow_intent_catalog_behavior_body">先复习“离开每次”，完成后自动复习“离开每日”。离开每次为空时会重建；离开每日当天完成后会跳过，第二天重新从原始搜索重建两个卡组。</string>
+    <string name="shadow_intent_catalog_decks">固定卡组名</string>
+    <string name="shadow_intent_catalog_decks_body">🎉生活相关::离开每次
+🎉生活相关::离开每日</string>
+    <string name="shadow_intent_catalog_example">Kotlin 调用示例</string>
+    <string name="shadow_intent_catalog_note">调用说明</string>
+    <string name="shadow_intent_catalog_note_body">必须使用显式 ComponentName；action 和 sequence extra 必填；不注册自定义 URI scheme。</string>
+    <string name="shadow_intent_unknown">未知或缺少 Shadow 意图。</string>
+    <string name="shadow_intent_failed">Shadow 复习序列启动失败。</string>
+    <string name="shadow_intent_deck_missing">找不到所需的 Shadow 卡组。</string>
+    <string name="shadow_intent_cycle_title">mixed_decks_cycle</string>
+    <string name="shadow_intent_cycle_body">按以下顺序每次复习一张，循环直到用户退出：
+
+💗自我提升::1杂项(乱序)
+💗自我提升::2杂项(乱序)核心
+💗自我提升::3习惯
+💗自我提升::3习惯(核心)
+💗自我提升::忏悔
+AI::Agent开发
+Computer Common
+
+每个筛选卡组复习前都会按现有进度自动重建；冲突筛选卡组会先保存进度再清空。普通卡组按 Scheduler 判断，没有可学卡就跳过。当前卡组索引跨天保留。</string>
+    <string name="shadow_intent_arrive_home_title">arrive_home</string>
+    <string name="shadow_intent_arrive_home_body">先执行离开每次和离开每日序列，再按顺序复习家人卡组：
+
+🎉生活相关::家人everyday
+🎉生活相关::家人
+
+家人everyday 按当前进度复习，空卡组会先重建；家人按 Scheduler 复习今天可用的卡。</string>
+    <string name="shadow_intent_bedtime_title">bedtime</string>
+    <string name="shadow_intent_bedtime_body">按顺序重建并复习以下筛选卡组的全部卡片：
+
+🎉生活相关::睡前
+💗佛法::心经
+
+两个卡组复习前都会自动重建，第二个卡组完成后结束。</string>
+    <string name="shadow_progress_preserved">已保留当前进度，无需重建。</string>
+    <string name="shadow_intent_board_title">board_common_sense</string>
+    <string name="shadow_intent_board_body">按 Scheduler 复习普通卡组集合 Common Sense，不创建筛选卡组，也不强制刷新学习进度。</string>
+    <string name="shadow_intent_alight_title">alight_composition</string>
+    <string name="shadow_intent_alight_body">先按现有进度重建筛选卡组 💗摄影::构图，再完整复习其中的卡片。如果卡组已空，则按原始筛选条件开始新一轮。</string>
+    <string name="shadow_normal_conflicts_title">有筛选卡组占用了本卡组的卡片</string>
+    <string name="shadow_normal_conflicts_message">以下筛选卡组包含了本普通卡组的卡片：
+
+%1$s
+
+点击“我知道了”后会保存它们的学习进度并清空，让卡片回到本卡组复习。</string>
+    <string name="shadow_normal_conflicts_ack">我知道了</string>
+    <string name="shadow_normal_conflicts_cleared">已保存并清空占用本卡组卡片的筛选卡组。</string>
+    <string name="shadow_clear_empty_progress_title">卡组已经为空</string>
+    <string name="shadow_clear_empty_progress_message">这个筛选卡组当前为空，但仍保存着 %1$d 张卡片的学习进度。现在清空会删除这些进度。
+
+要清除已保存的进度吗？</string>
+    <string name="shadow_clear_progress_confirm">清除已保存进度</string>
+    <string name="shadow_intent_lunch_title">lunch_malin</string>
+    <string name="shadow_intent_lunch_body">按 Scheduler 复习普通卡组集合 💗佛法::马林思维。打开前若卡片被筛选卡组占用，会按普通卡组确认流程保存并清空占用者。</string>
+    <string name="shadow_intent_dinner_title">dinner_computer_common</string>
+    <string name="shadow_intent_dinner_body">按 Scheduler 复习普通卡组集合 Computer Common。打开前若卡片被筛选卡组占用，会按普通卡组确认流程保存并清空占用者。</string>
+    <string name="shadow_intent_meditation_title">meditation</string>
+    <string name="shadow_intent_meditation_body">先通过 Shadow 准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。准备后没有卡片的卡组会跳过。</string>
+</resources>

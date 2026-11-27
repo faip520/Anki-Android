@@ -4,6 +4,7 @@ package com.ichi2.anki.browser
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -20,6 +21,7 @@ import android.view.SubMenu
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
@@ -132,6 +134,8 @@ import com.ichi2.anki.model.SelectableDeck
 import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.anki.previewer.PreviewerFragment
 import com.ichi2.anki.progress.observeProgress
+import com.ichi2.anki.quickaccess.QuickAccessDialog
+import com.ichi2.anki.quickaccess.QuickAccessStore
 import com.ichi2.anki.requireAnkiActivity
 import com.ichi2.anki.requireNavigationDrawerActivity
 import com.ichi2.anki.scheduling.ForgetCardsDialog
@@ -228,6 +232,10 @@ class CardBrowserFragment :
     // Dev option for Issue 18709
     private val useSearchView: Boolean
         get() = Prefs.devUsingCardBrowserSearchView
+
+    private var openSearchOnMenu = false
+    private var searchOpenScheduled = false
+    private var searchOpenAttempts = 0
 
     /** The standalone CardBrowser activity supplies its own toolbar; embedded hosts do not. */
     private val usesEmbeddedLegacyToolbar: Boolean
@@ -495,7 +503,73 @@ class CardBrowserFragment :
 
         setupFragmentResultListeners()
 
+        val launchIntent = requireActivity().intent
+        openSearchOnMenu =
+            launchIntent?.getBooleanExtra(CardBrowser.EXTRA_OPEN_SEARCH, false) == true ||
+            launchIntent?.action == Intent.ACTION_PROCESS_TEXT
+        if (openSearchOnMenu) {
+            requireActivity().intent?.removeExtra(CardBrowser.EXTRA_OPEN_SEARCH)
+            searchOpenAttempts = 0
+        }
+
         setupMenu()
+
+        if (openSearchOnMenu) {
+            scheduleOpenSearch(350)
+        }
+    }
+
+    /**
+     * The browser is initially laid out and its toolbar menu is created asynchronously.
+     * Retry briefly until the SearchView exists and is expanded.
+     */
+    private fun scheduleOpenSearch(delayMs: Long) {
+        if (!openSearchOnMenu || searchOpenScheduled) return
+        val root = view ?: return
+        searchOpenScheduled = true
+        root.postDelayed({
+            searchOpenScheduled = false
+            if (!openSearchOnMenu || !isAdded) {
+                openSearchOnMenu = false
+                return@postDelayed
+            }
+
+            val opened =
+                if (useSearchView) {
+                    searchView?.let { searchView ->
+                        searchView.show()
+                        showKeyboard(searchView.editText)
+                        true
+                    } ?: false
+                } else {
+                    searchItem?.let { searchItem ->
+                        searchItem.expandActionView()
+                        showKeyboard(legacySearchView)
+                        searchItem.isActionViewExpanded
+                    } ?: false
+                }
+
+            if (opened) {
+                openSearchOnMenu = false
+            } else {
+                searchOpenAttempts++
+                if (searchOpenAttempts < 8) {
+                    scheduleOpenSearch(200)
+                } else {
+                    openSearchOnMenu = false
+                }
+            }
+        }, delayMs)
+    }
+
+    private fun showKeyboard(target: android.view.View?) {
+        if (target == null || !isAdded) return
+        target.requestFocus()
+        target.postDelayed({
+            if (!isAdded) return@postDelayed
+            (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.showSoftInput(target, 0)
+        }, 120)
     }
 
     private fun applyContentInsets(root: View) {
@@ -631,6 +705,9 @@ class CardBrowserFragment :
                             // Provide SearchView with the previous search terms
                             legacySearchView!!.setQuery(vm.searchTerms, false)
                         }
+                        if (openSearchOnMenu) {
+                            scheduleOpenSearch(250)
+                        }
                     }
 
                     saveSearchItem = menu.findItem(R.id.action_save_search)
@@ -643,6 +720,7 @@ class CardBrowserFragment :
                     menu.findItem(R.id.action_create_filtered_deck).title = getString(CommonString.new_dynamic_deck)
 
                     saveSearchItem?.isVisible = legacySearchView?.query?.isNotEmpty() != false
+                    menu.findItem(R.id.action_save_quick_search)?.isVisible = vm.searchTerms.isNotBlank()
 
                     mySearchesItem = menu.findItem(R.id.action_list_my_searches)
                     mySearchesItem!!.isVisible = getColUnsafe().config.savedFilters.isNotEmpty()
@@ -673,6 +751,10 @@ class CardBrowserFragment :
                         }
                         R.id.action_save_search -> {
                             vm.saveCurrentSearch()
+                            return true
+                        }
+                        R.id.action_save_quick_search -> {
+                            saveQuickSearch()
                             return true
                         }
                         R.id.action_list_my_searches -> {
@@ -941,6 +1023,7 @@ class CardBrowserFragment :
             menu.findItem(R.id.action_search)?.isVisible = false
             menu.findItem(R.id.action_list_my_searches)?.isVisible = false
             menu.findItem(R.id.action_save_search)?.isVisible = false
+            menu.findItem(R.id.action_save_quick_search)?.isVisible = activityViewModel.searchTerms.isNotBlank()
             menu.findItem(R.id.action_search_by_tag)?.isVisible = false
             menu.findItem(R.id.action_show_marked)?.isVisible = false
             menu.findItem(R.id.action_show_suspended)?.isVisible = false
@@ -1619,6 +1702,19 @@ class CardBrowserFragment :
         launchCatchingTask {
             val intent = activityViewModel.queryPreviewIntentData().toIntent(requireContext())
             startActivity(intent)
+        }
+    }
+
+    private fun saveQuickSearch() {
+        val query = activityViewModel.searchTerms.trim()
+        if (query.isEmpty()) return
+        QuickAccessDialog.prompt(
+            requireContext(),
+            R.string.quick_access_save_search_title,
+            query,
+        ) { title ->
+            QuickAccessStore(requireContext()).addSearch(title, query)
+            showSnackbar(R.string.quick_access_saved)
         }
     }
 

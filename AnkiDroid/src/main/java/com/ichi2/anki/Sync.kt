@@ -3,6 +3,7 @@
 
 package com.ichi2.anki
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.work.NetworkType
@@ -55,20 +56,25 @@ enum class ConflictResolution {
 }
 
 fun syncAuth(): SyncAuth? {
+    SyncDiagnostics.logSyncConfig("syncAuth/start")
     // Grab custom sync certificate from preferences (default is the empty string) and set it in CollectionManager
     val currentSyncCertificate = Prefs.customSyncCertificate ?: ""
     CollectionManager.updateCustomCertificate(currentSyncCertificate)
 
     val resolvedEndpoint = getEndpoint()
-    return Prefs.hkey?.let {
-        syncAuth {
-            this.hkey = it
-            if (resolvedEndpoint != null) {
-                this.endpoint = resolvedEndpoint
-            }
-            this.ioTimeoutSecs = Prefs.networkTimeoutSecs
-        }.let(::SyncAuth)
-    }
+    SyncDiagnostics.log("AUTH", "resolvedEndpoint=${resolvedEndpoint ?: "<default>"}")
+    val auth =
+        Prefs.hkey?.let {
+            syncAuth {
+                this.hkey = it
+                if (resolvedEndpoint != null) {
+                    this.endpoint = resolvedEndpoint
+                }
+                this.ioTimeoutSecs = Prefs.networkTimeoutSecs
+            }.let(::SyncAuth)
+        }
+    SyncDiagnostics.logAuth("syncAuth/end", auth)
+    return auth
 }
 
 fun getEndpoint(): String? {
@@ -97,26 +103,50 @@ fun DeckPicker.handleNewSync(
     syncMedia: Boolean,
     meteredSyncPermission: MeteredSyncPermission = MeteredSyncPermission.USE_PREFERENCES,
 ) {
-    val auth = syncAuth() ?: return
+    val startedAt = SystemClock.elapsedRealtime()
+    SyncDiagnostics.log(
+        "SYNC",
+        "handleNewSync ENTER conflict=$conflict syncMedia=$syncMedia meteredPermission=$meteredSyncPermission",
+    )
+    SyncDiagnostics.logSyncConfig("handleNewSync/enter")
+    SyncDiagnostics.logNetwork("handleNewSync/enter")
+    SyncDiagnostics.logDnsAsync("handleNewSync/enter")
+    val auth = syncAuth()
+    if (auth == null) {
+        SyncDiagnostics.log("SYNC", "handleNewSync ABORT auth=null")
+        return
+    }
+    SyncDiagnostics.logAuth("handleNewSync/auth", auth)
     val mediaNetworkType = MeteredSyncPolicy.getNetworkTypeRequiredForSync(forMedia = true, permission = meteredSyncPermission)
     val deckPicker = this
     launchCatchingTask {
         try {
             try {
                 when (conflict) {
-                    ConflictResolution.FULL_DOWNLOAD ->
+                    ConflictResolution.FULL_DOWNLOAD -> {
+                        SyncDiagnostics.log("SYNC", "branch=full-download")
                         handleDownload(deckPicker, auth, deckPicker.mediaUsnOnConflict, deckPicker.mediaNetworkTypeOnConflict)
-                    ConflictResolution.FULL_UPLOAD ->
+                    }
+                    ConflictResolution.FULL_UPLOAD -> {
+                        SyncDiagnostics.log("SYNC", "branch=full-upload")
                         handleUpload(deckPicker, auth, deckPicker.mediaUsnOnConflict, deckPicker.mediaNetworkTypeOnConflict)
+                    }
                     null -> {
+                        SyncDiagnostics.log("SYNC", "branch=normal")
                         handleNormalSync(deckPicker, auth, syncMedia, mediaNetworkType)
                     }
                 }
             } catch (exc: BackendSyncException.BackendSyncAuthFailedException) {
+                SyncDiagnostics.logThrowable("handleNewSync/auth-failed", exc)
                 // auth failed; log out
                 updateLogin("", "")
                 throw exc
             } catch (exc: BackendSyncException) {
+                SyncDiagnostics.logThrowable("handleNewSync/backend-sync", exc)
+                SyncDiagnostics.log(
+                    "SYNC",
+                    "backend flags clockOff=${exc.isClockOffException()} tooLarge=${exc.isCollectionTooLargeException()}",
+                )
                 if (exc.isClockOffException()) {
                     showSyncErrorDialog(
                         SyncErrorDialog.Type.DIALOG_SYNC_CLOCK_OFF,
@@ -134,11 +164,23 @@ fun DeckPicker.handleNewSync(
                 }
 
                 throw exc
+            } catch (exc: CancellationException) {
+                SyncDiagnostics.log("SYNC", "cancelled: ${exc.message}")
+                throw exc
+            } catch (exc: Exception) {
+                SyncDiagnostics.logThrowable("handleNewSync", exc)
+                throw exc
             }
             withCol { notetypes.clearCache() }
             notifySubscribersAllValuesChanged(deckPicker)
             refreshState()
         } finally {
+            SyncDiagnostics.log(
+                "SYNC",
+                "handleNewSync EXIT elapsedMs=${SystemClock.elapsedRealtime() - startedAt}",
+            )
+            SyncDiagnostics.logNetwork("handleNewSync/exit")
+            SyncDiagnostics.flush()
             setLastSyncTimeToNow()
         }
     }
@@ -167,6 +209,7 @@ fun updateLogin(
 }
 
 fun cancelSync(backend: Backend) {
+    SyncDiagnostics.log("SYNC", "cancelSync requested")
     backend.setWantsAbort()
     backend.abortSync()
 }
@@ -178,7 +221,11 @@ private suspend fun handleNormalSync(
     mediaNetworkType: NetworkType,
 ) {
     Timber.i("Sync: Normal collection sync")
+    SyncDiagnostics.log("SYNC", "normal/start")
+    SyncDiagnostics.logAuth("normal/start", auth)
+    SyncDiagnostics.logNetwork("normal/start")
     var auth2 = auth
+    SyncDiagnostics.log("SYNC", "normal/calling-backend")
     val output =
         deckPicker.withProgress(
             extractProgress = {
@@ -197,8 +244,14 @@ private suspend fun handleNormalSync(
             }
         }
 
+    SyncDiagnostics.log(
+        "SYNC",
+        "normal/backend-returned required=${output.required} newEndpoint=${output.newEndpoint} " +
+            "serverMediaUsn=${output.serverMediaUsn} serverMessage=${output.serverMessage}",
+    )
     if (output.hasNewEndpoint() && output.newEndpoint.isNotEmpty()) {
         Timber.i("sync endpoint updated")
+        SyncDiagnostics.log("SYNC", "normal/new-endpoint=${output.newEndpoint}")
         Prefs.currentSyncUri = output.newEndpoint
         auth2 = auth.withEndpoint(output.newEndpoint)
     }
@@ -263,6 +316,9 @@ private suspend fun handleDownload(
     mediaNetworkType: NetworkType,
 ) {
     Timber.i("Sync: Full collection download requested")
+    SyncDiagnostics.log("SYNC", "full-download/start")
+    SyncDiagnostics.logAuth("full-download/start", auth)
+    SyncDiagnostics.logNetwork("full-download/start")
     deckPicker.withProgress(
         progressContext = ProgressContext.ofBytes(context = deckPicker).copy(separator = "\n"),
         extractProgress = fullDownloadProgress(TR.syncDownloadingFromAnkiweb()),
@@ -300,6 +356,7 @@ private suspend fun handleDownload(
         }
     }
 
+    SyncDiagnostics.log("SYNC", "full-download/completed")
     Timber.i("Full Download Completed")
     deckPicker.showSyncLogMessage(CommonString.backup_one_way_sync_from_server, "")
 }
@@ -311,6 +368,9 @@ private suspend fun handleUpload(
     mediaNetworkType: NetworkType,
 ) {
     Timber.i("Sync: Full collection upload requested")
+    SyncDiagnostics.log("SYNC", "full-upload/start")
+    SyncDiagnostics.logAuth("full-upload/start", auth)
+    SyncDiagnostics.logNetwork("full-upload/start")
     deckPicker.withProgress(
         progressContext = ProgressContext.ofBytes(context = deckPicker).copy(separator = "\n"),
         extractProgress = fullDownloadProgress(TR.syncUploadingToAnkiweb()),
@@ -338,6 +398,7 @@ private suspend fun handleUpload(
             SyncMediaWorker.start(deckPicker, auth, mediaNetworkType)
         }
     }
+    SyncDiagnostics.log("SYNC", "full-upload/completed")
     Timber.i("Full Upload Completed")
     deckPicker.showSyncLogMessage(CommonString.sync_log_uploading_message, "")
 }

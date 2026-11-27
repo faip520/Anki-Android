@@ -7,6 +7,7 @@ package com.ichi2.anki.shadow
 
 import android.content.Context
 import androidx.core.content.edit
+import com.ichi2.anki.feature.FeatureDataFile
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,7 +20,14 @@ import org.json.JSONObject
 class ShadowRoundStore(
     context: Context,
 ) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    init {
+        if (!restoreFromExternal()) {
+            persistExternal()
+        }
+    }
 
     @Synchronized
     fun load(): List<ShadowPreset> {
@@ -39,6 +47,7 @@ class ShadowRoundStore(
         val array = JSONArray()
         presets.forEach { array.put(it.toJson()) }
         prefs.edit { putString(PREF_PRESETS, array.toString()) }
+        persistExternal()
     }
 
     @Synchronized
@@ -81,6 +90,30 @@ class ShadowRoundStore(
 
     fun setActive(id: Long?) {
         prefs.edit { putLong(PREF_ACTIVE, id ?: 0L) }
+        persistExternal()
+    }
+
+    private fun restoreFromExternal(): Boolean {
+        val raw = FeatureDataFile.read(appContext, EXTERNAL_FILE) ?: return false
+        return runCatching {
+            val obj = JSONObject(raw)
+            prefs
+                .edit()
+                .apply {
+                    if (obj.has(PREF_PRESETS)) putString(PREF_PRESETS, obj.getJSONArray(PREF_PRESETS).toString())
+                    if (obj.has(PREF_ACTIVE)) putLong(PREF_ACTIVE, obj.optLong(PREF_ACTIVE, 0L))
+                }.commit()
+        }.getOrDefault(false)
+    }
+
+    private fun persistExternal() {
+        runCatching {
+            val obj =
+                JSONObject()
+                    .put(PREF_PRESETS, JSONArray(prefs.getString(PREF_PRESETS, "[]")))
+                    .put(PREF_ACTIVE, prefs.getLong(PREF_ACTIVE, 0L))
+            FeatureDataFile.write(appContext, EXTERNAL_FILE, obj.toString())
+        }
     }
 
     private fun ShadowPreset.toJson(): JSONObject =
@@ -116,5 +149,6 @@ class ShadowRoundStore(
         private const val PREFS_NAME = "shadow_rounds"
         private const val PREF_PRESETS = "presets"
         private const val PREF_ACTIVE = "active_preset"
+        private const val EXTERNAL_FILE = "shadow_rounds.json"
     }
 }

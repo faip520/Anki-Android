@@ -26,6 +26,7 @@ import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.NotificationChannel
 import com.ichi2.anki.R
+import com.ichi2.anki.SyncDiagnostics
 import com.ichi2.anki.cancelSync
 import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.libanki.Collection
@@ -89,6 +90,9 @@ class SyncWorker(
 
         val auth = inputData.toSyncAuth() ?: return Result.failure()
         val shouldSyncMedia = inputData.getBoolean(SYNC_MEDIA_KEY, false)
+        SyncDiagnostics.log("SYNC_WORKER", "doWork START syncMedia=$shouldSyncMedia")
+        SyncDiagnostics.logAuth("SYNC_WORKER", auth)
+        SyncDiagnostics.logNetwork("SYNC_WORKER/start")
 
         try {
             syncCollection(auth, shouldSyncMedia)
@@ -99,6 +103,7 @@ class SyncWorker(
             cancelSync(CollectionManager.getBackend())
             throw cancellationException
         } catch (throwable: Throwable) {
+            SyncDiagnostics.logThrowable("SYNC_WORKER", throwable)
             Timber.w(throwable, "SyncWorker failed")
             notify {
                 setContentTitle(applicationContext.getString(CommonString.sync_error))
@@ -141,7 +146,12 @@ class SyncWorker(
                     }
                 try {
                     withCol {
+                        SyncDiagnostics.log("SYNC_WORKER", "calling backend syncCollection")
                         val response = syncCollection(auth, syncMedia = false)
+                        SyncDiagnostics.log(
+                            "SYNC_WORKER",
+                            "backend returned required=${response.required} newEndpoint=${response.newEndpoint}",
+                        )
                         val syncAuth =
                             if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty()) {
                                 Prefs.currentSyncUri = response.newEndpoint

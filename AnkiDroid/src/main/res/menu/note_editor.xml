@@ -10,6 +10,11 @@
         android:title="@string/save"
         ankidroid:showAsAction="always"/>
     <item
+        android:id="@+id/action_save_only"
+        android:icon="@drawable/ic_save_white"
+        android:title="@string/note_editor_save_only"
+        ankidroid:showAsAction="always"/>
+    <item
         android:id="@+id/action_preview"
         android:icon="@drawable/ic_remove_red_eye_white"
         android:title="@string/card_editor_preview_card"
@@ -36,6 +41,14 @@
     <item
         android:id="@+id/action_toolbar_layout"
         android:title="@string/note_editor_toolbar_layout"
+        ankidroid:showAsAction="never"/>
+    <item
+        android:id="@+id/action_delete_card"
+        android:title="@string/note_editor_delete_card"
+        ankidroid:showAsAction="never"/>
+    <item
+        android:id="@+id/action_add_quick_card"
+        android:title="@string/quick_access_add_card"
         ankidroid:showAsAction="never"/>
     <item
         android:id="@+id/action_toggle_previewer"

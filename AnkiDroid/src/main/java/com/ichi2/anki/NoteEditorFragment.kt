@@ -82,6 +82,7 @@ import com.ichi2.anki.OnContextAndLongClickListener.Companion.setOnContextAndLon
 import com.ichi2.anki.android.input.ShortcutGroup
 import com.ichi2.anki.android.input.ShortcutGroupProvider
 import com.ichi2.anki.android.input.shortcut
+import com.ichi2.anki.backend.stripHTMLAndSpecialFields
 import com.ichi2.anki.common.android.animationEnabled
 import com.ichi2.anki.common.android.appContext
 import com.ichi2.anki.common.annotations.NeedsTest
@@ -137,7 +138,9 @@ import com.ichi2.anki.multimedia.MultimediaUtils.canTakePicture
 import com.ichi2.anki.multimedia.MultimediaUtils.createImageFile
 import com.ichi2.anki.multimedia.MultimediaViewModel
 import com.ichi2.anki.multimediacard.impl.MultimediaEditableNote
+import com.ichi2.anki.noteeditor.CleanKind
 import com.ichi2.anki.noteeditor.CustomToolbarButton
+import com.ichi2.anki.noteeditor.FieldCleaner
 import com.ichi2.anki.noteeditor.FieldState
 import com.ichi2.anki.noteeditor.FieldState.FieldChangeType
 import com.ichi2.anki.noteeditor.FieldState.Type
@@ -151,8 +154,11 @@ import com.ichi2.anki.noteeditor.data.ToolbarPreferences
 import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.pages.ImageOcclusion
 import com.ichi2.anki.pages.viewmodel.ImageOcclusionArgs
+import com.ichi2.anki.previewer.TagPreviewMenu
 import com.ichi2.anki.previewer.TemplatePreviewerArguments
 import com.ichi2.anki.previewer.TemplatePreviewerPage
+import com.ichi2.anki.quickaccess.QuickAccessDialog
+import com.ichi2.anki.quickaccess.QuickAccessStore
 import com.ichi2.anki.servicelayer.LanguageHintService.languageHint
 import com.ichi2.anki.servicelayer.NoteService
 import com.ichi2.anki.servicelayer.NoteService.convertToHtmlNewline
@@ -487,23 +493,26 @@ class NoteEditorFragment :
     @VisibleForTesting
     var addNoteErrorMessage: String? = null
 
-    private fun displayErrorSavingNote() {
+    private fun displayErrorSavingNote(closeAfterSave: Boolean) {
         val errorMessage = snackbarErrorText
         // Anki allows to proceed in case we try to add non cloze text in cloze field with warning,
         // this snackbar helps replicate similar behaviour
         if (errorMessage == TR.addingYouHaveAClozeDeletionNote()) {
-            noClozeDialog(errorMessage)
+            noClozeDialog(errorMessage, closeAfterSave)
         } else {
             showSnackbar(errorMessage)
         }
     }
 
-    private fun noClozeDialog(errorMessage: String) {
+    private fun noClozeDialog(
+        errorMessage: String,
+        closeAfterSave: Boolean,
+    ) {
         AlertDialog.Builder(requireContext()).show {
             message(text = errorMessage)
             positiveButton(text = TR.actionsSave()) {
                 lifecycleScope.launch {
-                    saveNoteWithProgress()
+                    saveNoteWithProgress(closeAfterSave)
                 }
             }
             negativeButton(CommonString.dialog_cancel)
@@ -1270,10 +1279,15 @@ class NoteEditorFragment :
     // SAVE NOTE METHODS
     // ----------------------------------------------------------------------------
 
-    private fun onNoteAdded(count: Int) {
+    private fun onNoteAdded(
+        count: Int,
+        closeAfterSave: Boolean,
+    ) {
         changed = true
         sourceText = null
-        if (caller == NoteEditorCaller.NOTEEDITOR || caller == NoteEditorCaller.NOTEEDITOR_INTENT_ADD || aedictIntent) {
+        if (closeAfterSave &&
+            (caller == NoteEditorCaller.NOTEEDITOR || caller == NoteEditorCaller.NOTEEDITOR_INTENT_ADD || aedictIntent)
+        ) {
             // Do not queue field or preview updates for an activity which is about to finish.
             val closeIntent = Intent()
             if (caller == NoteEditorCaller.NOTEEDITOR_INTENT_ADD) {
@@ -1283,6 +1297,25 @@ class NoteEditorFragment :
                 showThemedToast(requireContext(), CommonString.note_message, shortLength = true)
             }
             closeNoteEditor(closeIntent)
+            return
+        }
+
+        if (!closeAfterSave && addNote) {
+            val cardId = editorNote!!.cardIds(getColUnsafe).firstOrNull()
+            if (cardId != null) {
+                currentEditedCard = getColUnsafe.getCard(cardId)
+                addNote = false
+                requireAnkiActivity().setTitle(CommonString.cardeditor_title_edit_card)
+                requireActivity().invalidateOptionsMenu()
+                updateToolbar()
+            }
+            isFieldEdited = false
+            isTagsEdited = false
+            delegate?.onNoteSaved()
+            showSnackbar(
+                TR.importingCardsAdded(count).replace(".", ""),
+                Snackbar.LENGTH_SHORT,
+            )
             return
         }
 
@@ -1302,7 +1335,7 @@ class NoteEditorFragment :
         delegate?.onNoteSaved()
     }
 
-    private suspend fun saveNoteWithProgress() {
+    private suspend fun saveNoteWithProgress(closeAfterSave: Boolean) {
         val destinationDeckId = deckId
         // adding current note to collection
         val changes =
@@ -1315,13 +1348,13 @@ class NoteEditorFragment :
             Prefs.lastSharedDeckId = destinationDeckId
         }
         // update UI based on the result, noOfAddedCards
-        onNoteAdded(changes.count)
+        onNoteAdded(changes.count, closeAfterSave)
     }
 
     @VisibleForTesting
     @NeedsTest("14664: 'first field must not be empty' no longer applies after saving the note")
     @KotlinCleanup("fix !! on oldNoteType/newNoteType")
-    suspend fun saveNote() {
+    suspend fun saveNote(closeAfterSave: Boolean = true) {
         if (selectedTags == null) {
             selectedTags = ArrayList(0)
         }
@@ -1349,11 +1382,11 @@ class NoteEditorFragment :
                 val noteFieldsCheck = checkNoteFieldsResponse(editorNote!!)
                 if (noteFieldsCheck is NoteFieldsCheckResult.Failure) {
                     addNoteErrorMessage = noteFieldsCheck.localizedMessage ?: getString(CommonString.something_wrong)
-                    displayErrorSavingNote()
+                    displayErrorSavingNote(closeAfterSave)
                     return@launch
                 }
                 addNoteErrorMessage = null
-                saveNoteWithProgress()
+                saveNoteWithProgress(closeAfterSave)
             }
         } else {
             // Regular changes in note content
@@ -1389,7 +1422,7 @@ class NoteEditorFragment :
             modified = modified || editorNote!!.tags.size > selectedTags!!.size
 
             if (!modified) {
-                closeNoteEditor()
+                if (closeAfterSave) closeNoteEditor() else onNoteSavedStayOpen()
                 return
             }
 
@@ -1407,9 +1440,33 @@ class NoteEditorFragment :
                 }
             }
 
-            closeNoteEditorAfterSave()
+            if (closeAfterSave) closeNoteEditorAfterSave() else onNoteSavedStayOpen()
             return
         }
+    }
+
+    /** Keep the editor open after saving an existing note. */
+    private fun onNoteSavedStayOpen() {
+        isFieldEdited = false
+        isTagsEdited = false
+        delegate?.onNoteSaved()
+        showThemedToast(requireContext(), getString(R.string.note_editor_saved), false)
+    }
+
+    private fun confirmDeleteCurrentCard() {
+        val card = currentEditedCard ?: return
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(R.string.note_editor_delete_card)
+            .setMessage(R.string.note_editor_delete_card_message)
+            .setPositiveButton(R.string.shadow_delete) { _, _ ->
+                launchCatchingTask {
+                    undoableOp { removeCardsAndOrphanedNotes(listOf(card.id)) }
+                    changed = true
+                    closeNoteEditor()
+                }
+            }.setNegativeButton(CommonString.dialog_cancel, null)
+            .show()
     }
 
     /**
@@ -1500,6 +1557,9 @@ class NoteEditorFragment :
      */
     override fun onPrepareMenu(menu: Menu) {
         menu.findItem(R.id.action_preview).isVisible = allowPreviewAction()
+        menu.findItem(R.id.action_save_only)?.isVisible = allowSaveAction()
+        menu.findItem(R.id.action_add_quick_card)?.isVisible = !addNote && currentEditedCard != null
+        menu.findItem(R.id.action_delete_card)?.isVisible = !addNote && currentEditedCard != null
         if (addNote) {
             menu.findItem(R.id.action_copy_note).isVisible = false
             menu.findItem(R.id.action_save).isVisible = allowSaveAction()
@@ -1532,6 +1592,7 @@ class NoteEditorFragment :
         }
         menu.findItem(R.id.action_capitalize).isChecked =
             sharedPrefs().getBoolean(PREF_NOTE_EDITOR_CAPITALIZE, true)
+        TagPreviewMenu.addItems(requireActivity(), menu, selectedTags ?: editorNote?.tags.orEmpty())
     }
 
     /**
@@ -1584,7 +1645,28 @@ class NoteEditorFragment :
             R.id.action_save -> {
                 Timber.i("NoteEditor:: Save note button pressed")
                 if (allowSaveAction()) {
-                    launchCatchingTask { saveNote() }
+                    launchCatchingTask { saveNote(closeAfterSave = true) }
+                }
+                return true
+            }
+            R.id.action_save_only -> {
+                Timber.i("NoteEditor:: Save-only button pressed")
+                if (allowSaveAction()) {
+                    launchCatchingTask { saveNote(closeAfterSave = false) }
+                }
+                return true
+            }
+            R.id.action_delete_card -> {
+                confirmDeleteCurrentCard()
+                return true
+            }
+            R.id.action_add_quick_card -> {
+                currentEditedCard?.let { card ->
+                    val label = stripHTMLAndSpecialFields(card.question(getColUnsafe, true)).trim()
+                    QuickAccessDialog.prompt(requireContext(), R.string.quick_access_add_card_title, label) { title ->
+                        QuickAccessStore(requireContext()).addCard(title, card.id)
+                        showThemedToast(requireContext(), getString(R.string.quick_access_saved), false)
+                    }
                 }
                 return true
             }
@@ -1665,6 +1747,9 @@ class NoteEditorFragment :
                 tags = selectedTags.orEmpty(),
             ),
         )
+        // The copy opens in a new editor. Close this editor so returning from the copy
+        // does not reveal the source note again.
+        closeNoteEditor()
     }
 
     // ----------------------------------------------------------------------------
@@ -1973,6 +2058,14 @@ class NoteEditorFragment :
             mediaButton.setOnClickListener {
                 showMultimediaBottomSheet()
                 multimediaController.handleActions(i)
+            }
+            val cleanHtmlButton = editLineView.binding.cleanHtmlButton
+            cleanHtmlButton.setBackgroundResource(R.drawable.ic_code)
+            cleanHtmlButton.contentDescription = getString(R.string.clean_html_button_desc, editLineView.name)
+            cleanHtmlButton.setOnClickListener { cleanHtmlField(newEditText) }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                mediaButton.nextFocusForwardId = cleanHtmlButton.id
+                cleanHtmlButton.nextFocusForwardId = editLineView.binding.expandButton.id
             }
             if (addNote) {
                 // toggle sticky button
@@ -2638,6 +2731,25 @@ class NoteEditorFragment :
                 resources.getString(CommonString.CardEditorCards, cardsList.toString()),
                 HtmlCompat.FROM_HTML_MODE_LEGACY,
             )
+    }
+
+    private fun cleanHtmlField(field: FieldEditText) {
+        val result = FieldCleaner.cleanOne(field.text?.toString().orEmpty())
+        if (!result.changed) {
+            showSnackbar(R.string.clean_html_none)
+            return
+        }
+        val selection = field.selectionStart.coerceAtLeast(0)
+        field.setText(result.text)
+        field.setSelection(selection.coerceAtMost(result.text.length))
+        val message =
+            when (result.kind) {
+                CleanKind.HTML -> R.string.clean_html_done
+                CleanKind.SPACING -> R.string.clean_spacing_done
+                CleanKind.PUNCTUATION -> R.string.clean_punctuation_done
+                null -> R.string.clean_html_none
+            }
+        showSnackbar(message)
     }
 
     private fun updateField(field: FieldEditText?): Boolean {

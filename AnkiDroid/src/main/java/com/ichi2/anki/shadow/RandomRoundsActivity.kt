@@ -5,6 +5,7 @@
 
 package com.ichi2.anki.shadow
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.text.TextUtils
@@ -23,6 +24,7 @@ import com.ichi2.anki.Reviewer
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
+import com.ichi2.anki.shadow.intent.ShadowIntentCatalogActivity
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -84,6 +86,13 @@ class RandomRoundsActivity : AnkiActivity() {
                 text = getString(R.string.shadow_import_rounds)
                 setOnClickListener { importExistingDecks() }
             }
+        val intentButton =
+            Button(this).apply {
+                text = getString(R.string.shadow_intent_catalog_button)
+                setOnClickListener {
+                    startActivity(Intent(this@RandomRoundsActivity, ShadowIntentCatalogActivity::class.java))
+                }
+            }
         listContainer =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -93,6 +102,7 @@ class RandomRoundsActivity : AnkiActivity() {
         root.addView(subtitle)
         root.addView(newButton)
         root.addView(importButton)
+        root.addView(intentButton)
         root.addView(listContainer)
         scroll.addView(root)
         return scroll

@@ -130,6 +130,7 @@ class CardBrowserViewModel(
     private val browserOptionsRepository: BrowserOptionsRepository =
         BrowserOptionsRepository(preferences.sharedPrefs()),
     private val manualInit: Boolean = false,
+    private val initialAllDecks: Boolean = false,
 ) : ViewModel(),
     SharedPreferencesProvider by preferences,
     HasProgress<CardBrowserProgress> {
@@ -568,14 +569,19 @@ class CardBrowserViewModel(
                 null
             } ?: emptyList()
 
-        var selectAllDecks = false
+        var selectAllDecks =
+            initialAllDecks && savedStateHandle.get<Boolean>(STATE_ALL_DECKS_CONSUMED) != true
+        if (selectAllDecks) {
+            savedStateHandle[STATE_ALL_DECKS_CONSUMED] = true
+        }
         when (options) {
             is CardBrowserLaunchOptions.SystemContextMenu -> {
                 searchTerms = options.search.toString()
+                selectAllDecks = true
             }
             is CardBrowserLaunchOptions.SearchQueryJs -> {
                 searchTerms = options.search
-                selectAllDecks = options.allDecks
+                selectAllDecks = selectAllDecks || options.allDecks
             }
             is CardBrowserLaunchOptions.DeepLink -> {
                 searchTerms = options.search
@@ -1661,11 +1667,12 @@ class CardBrowserViewModel(
         /** Intent extra (`String`) carrying the search to run. */
         const val EXTRA_SEARCH_QUERY = "search_query"
 
-        /** Intent extra (`Boolean`) for whether [EXTRA_SEARCH_QUERY] should search all decks. */
+        /** Intent extra (`Boolean`) to select all decks on launch and, if searching, search all decks. */
         const val EXTRA_ALL_DECKS = "all_decks"
 
         /** Prevents one-shot extras from being re-applied after process death. */
         private const val STATE_LAUNCH_INTENT_CONSUMED = "launchIntentConsumed"
+        private const val STATE_ALL_DECKS_CONSUMED = "allDecksConsumed"
 
         const val STATE_MULTISELECT = "multiselect"
         const val STATE_MULTISELECT_VALUES = "multiselect_values"
@@ -1677,6 +1684,7 @@ class CardBrowserViewModel(
             preferencesProvider: SharedPreferencesProvider? = null,
             options: CardBrowserLaunchOptions?,
             initialDeckId: DeckId?,
+            initialAllDecks: Boolean = false,
         ) = savedStateViewModelFactory { handle ->
             CardBrowserViewModel(
                 lastDeckIdRepository,
@@ -1686,6 +1694,7 @@ class CardBrowserViewModel(
                 isFragmented,
                 initialDeckId,
                 handle,
+                initialAllDecks = initialAllDecks,
             )
         }
     }
