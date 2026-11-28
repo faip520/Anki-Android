@@ -151,7 +151,7 @@ Clear the saved progress?</string>
     <string name="shadow_intent_lunch_title">lunch_malin</string>
     <string name="shadow_intent_lunch_body">Repeats 3 cards from the first filtered child of 💗佛法, then 1 card from 💗佛法::马林思维, until the user exits. The filtered child is prepared through Shadow before each turn; 马林思维 follows the normal scheduler.</string>
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
-    <string name="shadow_intent_dinner_body">Reviews the regular Computer Common deck collection according to the normal scheduler. Before opening it, any filtered decks holding its cards are saved and emptied after the standard acknowledgment.</string>
+    <string name="shadow_intent_dinner_body">Alternates one card from Computer Common and one from 算法::算法Hot100 until the user exits. Filtered decks are prepared through Shadow each turn; regular decks follow the scheduler and reclaim borrowed cards first.</string>
     <string name="shadow_intent_meditation_title">meditation</string>
     <string name="shadow_intent_meditation_body">Prepares the filtered 💗佛法::入定核心 deck through Shadow and reviews it, then prepares and reviews 💗佛法::入定. A deck without cards after preparation is skipped.</string>
     <string name="shadow_filtered_conflicts_title">Filtered cards are held elsewhere</string>

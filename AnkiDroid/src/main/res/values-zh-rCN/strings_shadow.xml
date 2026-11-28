@@ -65,7 +65,7 @@ Computer Common
     <string name="shadow_intent_lunch_title">lunch_malin</string>
     <string name="shadow_intent_lunch_body">先连续复习 💗佛法 下第一个筛选子卡组的 3 张卡，再复习 💗佛法::马林思维 的 1 张卡，如此循环直到退出。筛选子卡组每轮都通过 Shadow 准备；马林思维按普通 Scheduler 复习。</string>
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
-    <string name="shadow_intent_dinner_body">按 Scheduler 复习普通卡组集合 Computer Common。打开前若卡片被筛选卡组占用，会按普通卡组确认流程保存并清空占用者。</string>
+    <string name="shadow_intent_dinner_body">Computer Common 与 算法::算法Hot100 交替复习，每轮各一张，直到用户退出。筛选卡组每轮通过 Shadow 准备；普通卡组按 Scheduler，并在进入前回收被占用的卡片。</string>
     <string name="shadow_intent_meditation_title">meditation</string>
     <string name="shadow_intent_meditation_body">先通过 Shadow 准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。准备后没有卡片的卡组会跳过。</string>
     <string name="shadow_filtered_conflicts_title">有筛选卡组占用了本轮的卡片</string>

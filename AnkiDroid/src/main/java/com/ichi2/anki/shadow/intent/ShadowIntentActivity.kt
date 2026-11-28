@@ -41,6 +41,8 @@ class ShadowIntentActivity : AnkiActivity() {
     private var lunchNormalDeckId: DeckId? = null
     private var lunchChildRemaining = 0
     private var lunchChildEmpty = false
+    private var dinnerDeckIds: List<DeckId> = emptyList()
+    private var dinnerIndex = 0
 
     private val reviewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -91,8 +93,7 @@ class ShadowIntentActivity : AnkiActivity() {
                     SEQUENCE_BOARD_COMMON_SENSE -> runBoardCommonSense()
                     SEQUENCE_ALIGHT_COMPOSITION -> runAlightComposition()
                     SEQUENCE_LUNCH_MALIN -> runLunchCycle()
-                    SEQUENCE_DINNER_COMPUTER_COMMON ->
-                        runNormalDeckSequence(COMPUTER_COMMON_DECK_NAME, Phase.DINNER)
+                    SEQUENCE_DINNER_COMPUTER_COMMON -> runDinnerCycle()
                     SEQUENCE_MEDITATION -> runMeditation()
                 }
             } catch (e: Exception) {
@@ -264,22 +265,39 @@ class ShadowIntentActivity : AnkiActivity() {
         }
     }
 
-    private suspend fun runNormalDeckSequence(
-        deckName: String,
-        reviewPhase: Phase,
-    ) {
-        val deck = resolveDeck(deckName) ?: return fail(R.string.shadow_intent_deck_missing)
-        ShadowRoundUi.prepareNormalDeckForReview(this, deck)
-        val available =
-            withCol {
-                decks.select(deck)
-                currentDeckStudyState().availability == StudyAvailability.CardsAvailable
+    private suspend fun runDinnerCycle() {
+        val decks =
+            listOf(
+                COMPUTER_COMMON_DECK_NAME,
+                HOT100_DECK_NAME,
+            ).map { name -> resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing) }
+        dinnerDeckIds = decks
+        startDinnerTurn(0)
+    }
+
+    private suspend fun startDinnerTurn(startIndex: Int) {
+        if (dinnerDeckIds.isEmpty()) return finish()
+        repeat(dinnerDeckIds.size) { offset ->
+            val index = (startIndex + offset) % dinnerDeckIds.size
+            val deckId = dinnerDeckIds[index]
+            val filtered = withCol { decks.isFiltered(deckId) }
+            val ready =
+                if (filtered) {
+                    ShadowRoundUi.prepareFilteredDeckForReview(this, deckId)
+                } else {
+                    ShadowRoundUi.prepareNormalDeckForReview(this, deckId)
+                    withCol {
+                        decks.select(deckId)
+                        currentDeckStudyState().availability == StudyAvailability.CardsAvailable
+                    }
+                }
+            if (ready) {
+                dinnerIndex = index
+                startReview(Phase.DINNER, deckId, oneCard = true)
+                return
             }
-        if (available) {
-            startReview(reviewPhase, deck)
-        } else {
-            finish()
         }
+        finish()
     }
 
     private suspend fun runAlightComposition() {
@@ -411,6 +429,17 @@ class ShadowIntentActivity : AnkiActivity() {
                 return
             }
             launchCatchingTask { startLunchChildBatch() }
+            return
+        }
+
+        if (phase == Phase.DINNER) {
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            val next = (dinnerIndex + 1) % dinnerDeckIds.size
+            launchCatchingTask { startDinnerTurn(next) }
             return
         }
 
@@ -553,6 +582,7 @@ class ShadowIntentActivity : AnkiActivity() {
         const val COMPOSITION_DECK_NAME = "💗摄影::构图"
         const val MALIN_DECK_NAME = "💗佛法::马林思维"
         const val COMPUTER_COMMON_DECK_NAME = "Computer Common"
+        const val HOT100_DECK_NAME = "算法::算法Hot100"
         const val MEDITATION_CORE_DECK_NAME = "💗佛法::入定核心"
         const val MEDITATION_DECK_NAME = "💗佛法::入定"
         const val LUNCH_PARENT_DECK_NAME = "💗佛法"
