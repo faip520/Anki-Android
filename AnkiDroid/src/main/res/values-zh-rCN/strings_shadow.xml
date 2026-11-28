@@ -75,4 +75,11 @@ Computer Common
 
 点击“我知道了”后会保存它们的学习进度并清空，把卡片收回到当前卡组。</string>
     <string name="shadow_filtered_conflicts_cleared">已收回被其他筛选卡组占用的卡片。</string>
+    <string name="shadow_create_note_shortcut">快捷方式</string>
+    <string name="shadow_create_note_shortcut_description">创建“新建卡片”桌面快捷方式</string>
+    <string name="shadow_shortcut_short_label">新建卡片</string>
+    <string name="shadow_shortcut_long_label">新建卡片 · KnowledgeBase · 离开每次</string>
+    <string name="shadow_shortcut_deck_missing">找不到 KnowledgeBase 卡组。</string>
+    <string name="shadow_shortcut_unavailable">当前桌面不支持添加快捷方式。</string>
+    <string name="shadow_shortcut_requested">已请求添加快捷方式。</string>
 </resources>

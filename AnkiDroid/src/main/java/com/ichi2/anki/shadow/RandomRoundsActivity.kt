@@ -17,6 +17,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
@@ -38,6 +41,11 @@ import kotlin.coroutines.resume
 class RandomRoundsActivity : AnkiActivity() {
     private lateinit var store: ShadowRoundStore
     private lateinit var listContainer: LinearLayout
+
+    private companion object {
+        const val SHORTCUT_ID = "shadow_add_card"
+        const val SHORTCUT_DECK_NAME = "KnowledgeBase"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,7 +106,20 @@ class RandomRoundsActivity : AnkiActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, 16.dp(), 0, 0)
             }
-        root.addView(title)
+        val shortcutButton =
+            Button(this).apply {
+                text = getString(R.string.shadow_create_note_shortcut)
+                contentDescription = getString(R.string.shadow_create_note_shortcut_description)
+                setOnClickListener { createNoteShortcut() }
+            }
+        val titleRow =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(shortcutButton)
+            }
+        root.addView(titleRow)
         root.addView(subtitle)
         root.addView(newButton)
         root.addView(importButton)
@@ -106,6 +127,32 @@ class RandomRoundsActivity : AnkiActivity() {
         root.addView(listContainer)
         scroll.addView(root)
         return scroll
+    }
+
+    private fun createNoteShortcut() {
+        launchCatchingTask {
+            val deckId = withCol { decks.byName(SHORTCUT_DECK_NAME)?.id }
+            if (deckId == null) {
+                showThemedToast(this@RandomRoundsActivity, getString(R.string.shadow_shortcut_deck_missing), false)
+                return@launchCatchingTask
+            }
+            if (!ShortcutManagerCompat.isRequestPinShortcutSupported(this@RandomRoundsActivity)) {
+                showThemedToast(this@RandomRoundsActivity, getString(R.string.shadow_shortcut_unavailable), false)
+                return@launchCatchingTask
+            }
+            val target = Intent(this@RandomRoundsActivity, ShadowAddNoteShortcutActivity::class.java)
+            val shortcut =
+                ShortcutInfoCompat
+                    .Builder(this@RandomRoundsActivity, SHORTCUT_ID)
+                    .setShortLabel(getString(R.string.shadow_shortcut_short_label))
+                    .setLongLabel(getString(R.string.shadow_shortcut_long_label))
+                    .setIcon(IconCompat.createWithResource(this@RandomRoundsActivity, R.mipmap.ic_launcher))
+                    .setIntent(target)
+                    .build()
+            val requested = ShortcutManagerCompat.requestPinShortcut(this@RandomRoundsActivity, shortcut, null)
+            val message = if (requested) R.string.shadow_shortcut_requested else R.string.shadow_shortcut_unavailable
+            showThemedToast(this@RandomRoundsActivity, getString(message), false)
+        }
     }
 
     private fun refresh() {

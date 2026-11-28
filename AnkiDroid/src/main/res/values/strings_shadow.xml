@@ -157,4 +157,11 @@ Clear the saved progress?</string>
     <string name="shadow_filtered_conflicts_title">Filtered cards are held elsewhere</string>
     <string name="shadow_filtered_conflicts_message">These filtered decks hold cards for this round:\n\n%1$s\n\nTheir progress will be saved, the decks will be emptied, and the cards will be reclaimed.</string>
     <string name="shadow_filtered_conflicts_cleared">Reclaimed cards held by other filtered decks.</string>
+    <string name="shadow_create_note_shortcut">Shortcut</string>
+    <string name="shadow_create_note_shortcut_description">Create a new-card home screen shortcut</string>
+    <string name="shadow_shortcut_short_label">New card</string>
+    <string name="shadow_shortcut_long_label">New card · KnowledgeBase · 离开每次</string>
+    <string name="shadow_shortcut_deck_missing">Deck KnowledgeBase was not found.</string>
+    <string name="shadow_shortcut_unavailable">This launcher does not support adding shortcuts.</string>
+    <string name="shadow_shortcut_requested">Shortcut request sent.</string>
 </resources>
