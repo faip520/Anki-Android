@@ -63,7 +63,7 @@ Computer Common
 要清除已保存的进度吗？</string>
     <string name="shadow_clear_progress_confirm">清除已保存进度</string>
     <string name="shadow_intent_lunch_title">lunch_malin</string>
-    <string name="shadow_intent_lunch_body">按 Scheduler 复习普通卡组集合 💗佛法::马林思维。打开前若卡片被筛选卡组占用，会按普通卡组确认流程保存并清空占用者。</string>
+    <string name="shadow_intent_lunch_body">先连续复习 💗佛法 下第一个筛选子卡组的 3 张卡，再复习 💗佛法::马林思维 的 1 张卡，如此循环直到退出。筛选子卡组每轮都通过 Shadow 准备；马林思维按普通 Scheduler 复习。</string>
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
     <string name="shadow_intent_dinner_body">按 Scheduler 复习普通卡组集合 Computer Common。打开前若卡片被筛选卡组占用，会按普通卡组确认流程保存并清空占用者。</string>
     <string name="shadow_intent_meditation_title">meditation</string>

@@ -37,6 +37,10 @@ class ShadowIntentActivity : AnkiActivity() {
     private var arriveHome = false
     private var bedtimeDeckId: DeckId? = null
     private var heartSutraDeckId: DeckId? = null
+    private var lunchChildDeckId: DeckId? = null
+    private var lunchNormalDeckId: DeckId? = null
+    private var lunchChildRemaining = 0
+    private var lunchChildEmpty = false
 
     private val reviewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -86,7 +90,7 @@ class ShadowIntentActivity : AnkiActivity() {
                     SEQUENCE_BEDTIME -> runBedtime()
                     SEQUENCE_BOARD_COMMON_SENSE -> runBoardCommonSense()
                     SEQUENCE_ALIGHT_COMPOSITION -> runAlightComposition()
-                    SEQUENCE_LUNCH_MALIN -> runNormalDeckSequence(MALIN_DECK_NAME, Phase.LUNCH)
+                    SEQUENCE_LUNCH_MALIN -> runLunchCycle()
                     SEQUENCE_DINNER_COMPUTER_COMMON ->
                         runNormalDeckSequence(COMPUTER_COMMON_DECK_NAME, Phase.DINNER)
                     SEQUENCE_MEDITATION -> runMeditation()
@@ -207,6 +211,53 @@ class ShadowIntentActivity : AnkiActivity() {
             startReview(Phase.BOARD, deck)
         } else {
             finish()
+        }
+    }
+
+    private suspend fun runLunchCycle() {
+        val child = resolveFirstFilteredChild(LUNCH_PARENT_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        val normal = resolveDeck(MALIN_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        lunchChildDeckId = child
+        lunchNormalDeckId = normal
+        ShadowRoundUi.prepareNormalDeckForReview(this, normal)
+        startLunchChildBatch()
+    }
+
+    private suspend fun startLunchChildBatch() {
+        lunchChildRemaining = 3
+        lunchChildEmpty = false
+        startNextLunchChild()
+    }
+
+    private suspend fun startNextLunchChild() {
+        if (lunchChildRemaining <= 0) {
+            startLunchNormal()
+            return
+        }
+        val child = lunchChildDeckId ?: return fail(R.string.shadow_intent_deck_missing)
+        val preparation = manager.prepareDeckForReview(child)
+        if (!preparation.ready) {
+            lunchChildEmpty = true
+            startLunchNormal()
+            return
+        }
+        lunchChildRemaining--
+        startReview(Phase.LUNCH_CHILD, child, oneCard = true)
+    }
+
+    private suspend fun startLunchNormal() {
+        val normal = lunchNormalDeckId ?: return fail(R.string.shadow_intent_deck_missing)
+        val available =
+            withCol {
+                decks.select(normal)
+                currentDeckStudyState().availability == StudyAvailability.CardsAvailable
+            }
+        if (available) {
+            startReview(Phase.LUNCH_NORMAL, normal, oneCard = true)
+        } else if (lunchChildEmpty) {
+            finish()
+        } else {
+            startLunchChildBatch()
         }
     }
 
@@ -335,6 +386,31 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
 
+        if (phase == Phase.LUNCH_CHILD) {
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask {
+                if (lunchChildRemaining > 0) {
+                    startNextLunchChild()
+                } else {
+                    startLunchNormal()
+                }
+            }
+            return
+        }
+        if (phase == Phase.LUNCH_NORMAL) {
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask { startLunchChildBatch() }
+            return
+        }
+
         if (phase == Phase.MEDITATION_CORE) {
             val deckId = activeDeckId ?: return finish()
             launchCatchingTask {
@@ -354,7 +430,7 @@ class ShadowIntentActivity : AnkiActivity() {
         val deckId = activeDeckId ?: return finish()
         launchCatchingTask {
             if (phase == Phase.FAMILY || phase == Phase.BOARD || phase == Phase.ALIGHT ||
-                phase == Phase.LUNCH || phase == Phase.DINNER
+                phase == Phase.DINNER
             ) {
                 finish()
                 return@launchCatchingTask
@@ -375,7 +451,8 @@ class ShadowIntentActivity : AnkiActivity() {
                 Phase.HEART_SUTRA -> finish()
                 Phase.BOARD -> finish()
                 Phase.ALIGHT -> finish()
-                Phase.LUNCH -> finish()
+                Phase.LUNCH_CHILD -> finish()
+                Phase.LUNCH_NORMAL -> finish()
                 Phase.DINNER -> finish()
                 Phase.MEDITATION_CORE -> finish()
                 Phase.MEDITATION_MAIN -> finish()
@@ -385,6 +462,24 @@ class ShadowIntentActivity : AnkiActivity() {
             }
         }
     }
+
+    /**
+     * First filtered direct child of [parentName] in the same backend-sorted
+     * order used by the deck list. The child is intentionally not hard-coded.
+     */
+    private suspend fun resolveFirstFilteredChild(parentName: String): DeckId? =
+        withCol {
+            val parent = decks.byName(parentName) ?: return@withCol null
+            val prefix = "$parentName::"
+            decks
+                .deckAndChildNameIds(parent.id)
+                .firstOrNull { (name, id) ->
+                    id != parent.id &&
+                        name.startsWith(prefix) &&
+                        !name.removePrefix(prefix).contains("::") &&
+                        decks.isFiltered(id)
+                }?.second
+        }
 
     private suspend fun resolveFilteredDeck(name: String): DeckId? =
         withCol {
@@ -423,7 +518,8 @@ class ShadowIntentActivity : AnkiActivity() {
         HEART_SUTRA,
         BOARD,
         ALIGHT,
-        LUNCH,
+        LUNCH_CHILD,
+        LUNCH_NORMAL,
         DINNER,
         MEDITATION_CORE,
         MEDITATION_MAIN,
@@ -456,6 +552,7 @@ class ShadowIntentActivity : AnkiActivity() {
         const val COMPUTER_COMMON_DECK_NAME = "Computer Common"
         const val MEDITATION_CORE_DECK_NAME = "💗佛法::入定核心"
         const val MEDITATION_DECK_NAME = "💗佛法::入定"
+        const val LUNCH_PARENT_DECK_NAME = "💗佛法"
 
         val cycleDeckNames =
             listOf(
