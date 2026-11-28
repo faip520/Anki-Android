@@ -45,6 +45,7 @@ class RandomRoundsActivity : AnkiActivity() {
     private companion object {
         const val SHORTCUT_ID = "shadow_add_card"
         const val SHORTCUT_DECK_NAME = "KnowledgeBase"
+        const val ACTION_ADD_NOTE_SHORTCUT = "com.ichi2.anki.shadow.action.ADD_NOTE_SHORTCUT"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,7 +141,10 @@ class RandomRoundsActivity : AnkiActivity() {
                 showThemedToast(this@RandomRoundsActivity, getString(R.string.shadow_shortcut_unavailable), false)
                 return@launchCatchingTask
             }
-            val target = Intent(this@RandomRoundsActivity, ShadowAddNoteShortcutActivity::class.java)
+            val target =
+                Intent(this@RandomRoundsActivity, ShadowAddNoteShortcutActivity::class.java).apply {
+                    action = ACTION_ADD_NOTE_SHORTCUT
+                }
             val shortcut =
                 ShortcutInfoCompat
                     .Builder(this@RandomRoundsActivity, SHORTCUT_ID)
