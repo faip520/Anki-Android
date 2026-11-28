@@ -314,6 +314,7 @@
             android:name=".shadow.intent.ShadowIntentActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:launchMode="singleTask"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:theme="@style/Theme.AppCompat.Transparent.NoActionBar">
             <intent-filter>

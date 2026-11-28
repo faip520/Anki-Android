@@ -19,6 +19,7 @@ import com.ichi2.anki.shadow.ShadowRoundManager
 import com.ichi2.anki.shadow.ShadowRoundUi
 import com.ichi2.anki.study.StudyAvailability
 import com.ichi2.anki.study.currentDeckStudyState
+import kotlinx.coroutines.Job
 import timber.log.Timber
 
 /**
@@ -43,6 +44,8 @@ class ShadowIntentActivity : AnkiActivity() {
     private var lunchChildEmpty = false
     private var dinnerDeckIds: List<DeckId> = emptyList()
     private var dinnerIndex = 0
+    private var sequenceJob: Job? = null
+    private var ownsRunning = false
 
     private val reviewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -58,9 +61,21 @@ class ShadowIntentActivity : AnkiActivity() {
                 return
             }
             running = true
+            ownsRunning = true
         }
+        handleSequence(intent)
+    }
 
-        val intent = intent
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sequenceJob?.cancel()
+        sequenceJob = null
+        resetSequenceState()
+        handleSequence(intent)
+    }
+
+    private fun handleSequence(intent: Intent?) {
         val requestedSequence = intent?.getStringExtra(EXTRA_SEQUENCE)
         if (intent?.action != ACTION_RUN_SEQUENCE ||
             (
@@ -82,25 +97,44 @@ class ShadowIntentActivity : AnkiActivity() {
         arriveHome = requestedSequence == SEQUENCE_ARRIVE_HOME
         state = ShadowSequenceStateStore(this)
         manager = ShadowRoundManager(this)
-        launchCatchingTask {
-            try {
-                when (requestedSequence) {
-                    SEQUENCE_LEAVE_EVERY_THEN_DAILY,
-                    SEQUENCE_ARRIVE_HOME,
-                    -> runLeaveSequence()
-                    SEQUENCE_MIXED_DECKS_CYCLE -> runMixedCycle()
-                    SEQUENCE_BEDTIME -> runBedtime()
-                    SEQUENCE_BOARD_COMMON_SENSE -> runBoardCommonSense()
-                    SEQUENCE_ALIGHT_COMPOSITION -> runAlightComposition()
-                    SEQUENCE_LUNCH_MALIN -> runLunchCycle()
-                    SEQUENCE_DINNER_COMPUTER_COMMON -> runDinnerCycle()
-                    SEQUENCE_MEDITATION -> runMeditation()
+        sequenceJob =
+            launchCatchingTask {
+                try {
+                    when (requestedSequence) {
+                        SEQUENCE_LEAVE_EVERY_THEN_DAILY,
+                        SEQUENCE_ARRIVE_HOME,
+                        -> runLeaveSequence()
+                        SEQUENCE_MIXED_DECKS_CYCLE -> runMixedCycle()
+                        SEQUENCE_BEDTIME -> runBedtime()
+                        SEQUENCE_BOARD_COMMON_SENSE -> runBoardCommonSense()
+                        SEQUENCE_ALIGHT_COMPOSITION -> runAlightComposition()
+                        SEQUENCE_LUNCH_MALIN -> runLunchCycle()
+                        SEQUENCE_DINNER_COMPUTER_COMMON -> runDinnerCycle()
+                        SEQUENCE_MEDITATION -> runMeditation()
+                    }
+                } catch (e: Exception) {
+                    Timber.e(e, "Shadow sequence failed")
+                    fail(R.string.shadow_intent_failed)
                 }
-            } catch (e: Exception) {
-                Timber.e(e, "Shadow sequence failed")
-                fail(R.string.shadow_intent_failed)
             }
-        }
+    }
+
+    private fun resetSequenceState() {
+        phase = Phase.NONE
+        activeDeckId = null
+        everyDeckId = null
+        dailyDeckId = null
+        bedtimeDeckId = null
+        heartSutraDeckId = null
+        lunchChildDeckId = null
+        lunchNormalDeckId = null
+        lunchChildRemaining = 0
+        lunchChildEmpty = false
+        dinnerDeckIds = emptyList()
+        dinnerIndex = 0
+        cycleDeckIds = emptyList()
+        cycleIndex = 0
+        arriveHome = false
     }
 
     private suspend fun runLeaveSequence() {
@@ -394,6 +428,7 @@ class ShadowIntentActivity : AnkiActivity() {
         resultCode: Int,
         data: Intent?,
     ) {
+        if (phase == Phase.NONE) return
         if (phase == Phase.CYCLE) {
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode == RESULT_OK && answeredCardId != 0L) {
@@ -534,8 +569,10 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     override fun onDestroy() {
-        synchronized(runningLock) {
-            running = false
+        if (ownsRunning) {
+            synchronized(runningLock) {
+                running = false
+            }
         }
         super.onDestroy()
     }
