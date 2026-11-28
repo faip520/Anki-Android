@@ -15,7 +15,6 @@ import com.ichi2.anki.Reviewer
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
-import com.ichi2.anki.shadow.ShadowRoundEngine
 import com.ichi2.anki.shadow.ShadowRoundManager
 import com.ichi2.anki.shadow.ShadowRoundUi
 import com.ichi2.anki.study.StudyAvailability
@@ -109,16 +108,13 @@ class ShadowIntentActivity : AnkiActivity() {
         if (state.lastEntryDate() != today) {
             // On a new day both rounds are rebuilt from their canonical search,
             // regardless of any cards left over from yesterday.
-            manager.rebuildForSequence(every, fresh = true)
-            manager.rebuildForSequence(daily, fresh = true)
+            manager.prepareDeckForReview(every, forceFullRebuild = true)
+            manager.prepareDeckForReview(daily, forceFullRebuild = true)
             state.setLastEntryDate(today)
             state.setDailyCompletedDate(null)
         }
 
-        if (cardCount(every) == 0) {
-            manager.rebuildForSequence(every, fresh = false)
-        }
-        if (cardCount(every) > 0) {
+        if (manager.prepareDeckForReview(every).ready) {
             startReview(Phase.EVERY, every)
         } else {
             startDaily(today)
@@ -127,7 +123,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startDaily(today: String) {
         val daily = dailyDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (cardCount(daily) > 0) {
+        if (manager.hasCards(daily)) {
             startReview(Phase.DAILY, daily)
             return
         }
@@ -136,8 +132,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
 
-        manager.rebuildForSequence(daily, fresh = false)
-        if (cardCount(daily) > 0) {
+        if (manager.prepareDeckForReview(daily).ready) {
             startReview(Phase.DAILY, daily)
         } else {
             state.setDailyCompletedDate(today)
@@ -155,10 +150,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startFamilyEveryday() {
         val deck = resolveFilteredDeck(FAMILY_EVERYDAY_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (cardCount(deck) == 0) {
-            manager.autoRebuild(deck)
-        }
-        if (cardCount(deck) > 0) {
+        if (manager.prepareDeckForReview(deck).ready) {
             startReview(Phase.FAMILY_EVERYDAY, deck)
         } else {
             startFamily()
@@ -187,8 +179,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startBedtime() {
         val deck = bedtimeDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        manager.autoRebuild(deck)
-        if (cardCount(deck) > 0) {
+        if (manager.prepareDeckForReview(deck).ready) {
             startReview(Phase.BEDTIME, deck)
         } else {
             startHeartSutra()
@@ -197,8 +188,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startHeartSutra() {
         val deck = heartSutraDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        manager.autoRebuild(deck)
-        if (cardCount(deck) > 0) {
+        if (manager.prepareDeckForReview(deck).ready) {
             startReview(Phase.HEART_SUTRA, deck)
         } else {
             finish()
@@ -240,8 +230,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun runAlightComposition() {
         val deck = resolveFilteredDeck(COMPOSITION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        manager.autoRebuild(deck)
-        if (cardCount(deck) > 0) {
+        if (manager.prepareDeckForReview(deck).ready) {
             startReview(Phase.ALIGHT, deck)
         } else {
             finish()
@@ -286,30 +275,17 @@ class ShadowIntentActivity : AnkiActivity() {
 
         repeat(cycleDeckIds.size) {
             val deckId = cycleDeckIds[index]
-            val available =
-                withCol {
-                    val filtered = decks.isFiltered(deckId)
-                    decks.select(deckId)
-                    if (filtered) {
-                        true
-                    } else {
+            val filtered = withCol { decks.isFiltered(deckId) }
+            val ready =
+                if (filtered) {
+                    manager.prepareDeckForReview(deckId).ready
+                } else {
+                    withCol {
+                        decks.select(deckId)
                         currentDeckStudyState().availability == StudyAvailability.CardsAvailable
                     }
                 }
-            val ready =
-                when {
-                    !available -> false
-                    else -> {
-                        val filtered = withCol { decks.isFiltered(deckId) }
-                        if (filtered) {
-                            // Always use the existing rebuild path before a filtered deck.
-                            manager.autoRebuild(deckId)
-                        } else {
-                            true
-                        }
-                    }
-                }
-            if (ready && cardCount(deckId) > 0) {
+            if (ready) {
                 cycleIndex = index
                 state.setNextDeckIndex(index)
                 startReview(Phase.CYCLE, deckId, oneCard = true)
@@ -383,8 +359,7 @@ class ShadowIntentActivity : AnkiActivity() {
                 finish()
                 return@launchCatchingTask
             }
-            val remaining = withCol { ShadowRoundEngine.cardCount(this, deckId) }
-            if (remaining > 0) {
+            if (manager.hasCards(deckId)) {
                 // The user left the reviewer before finishing; do not skip ahead.
                 finish()
                 return@launchCatchingTask
@@ -425,8 +400,6 @@ class ShadowIntentActivity : AnkiActivity() {
                     .firstOrNull { it.name.endsWith("::$name") }
                     ?.id
         }
-
-    private suspend fun cardCount(deckId: DeckId): Int = withCol { ShadowRoundEngine.cardCount(this, deckId) }
 
     private fun fail(message: Int) {
         showThemedToast(this, getString(message), false)
