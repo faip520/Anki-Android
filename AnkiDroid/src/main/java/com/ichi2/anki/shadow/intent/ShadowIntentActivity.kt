@@ -112,13 +112,13 @@ class ShadowIntentActivity : AnkiActivity() {
         if (state.lastEntryDate() != today) {
             // On a new day both rounds are rebuilt from their canonical search,
             // regardless of any cards left over from yesterday.
-            manager.prepareDeckForReview(every, forceFullRebuild = true)
-            manager.prepareDeckForReview(daily, forceFullRebuild = true)
+            ShadowRoundUi.prepareFilteredDeckForReview(this, every, forceFullRebuild = true)
+            ShadowRoundUi.prepareFilteredDeckForReview(this, daily, forceFullRebuild = true)
             state.setLastEntryDate(today)
             state.setDailyCompletedDate(null)
         }
 
-        if (manager.prepareDeckForReview(every).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, every)) {
             startReview(Phase.EVERY, every)
         } else {
             startDaily(today)
@@ -128,7 +128,11 @@ class ShadowIntentActivity : AnkiActivity() {
     private suspend fun startDaily(today: String) {
         val daily = dailyDeckId ?: return fail(R.string.shadow_intent_deck_missing)
         if (manager.hasCards(daily)) {
-            startReview(Phase.DAILY, daily)
+            if (ShadowRoundUi.prepareFilteredDeckForReview(this, daily)) {
+                startReview(Phase.DAILY, daily)
+            } else {
+                afterDaily()
+            }
             return
         }
         if (state.dailyCompletedDate() == today) {
@@ -136,7 +140,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
 
-        if (manager.prepareDeckForReview(daily).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, daily)) {
             startReview(Phase.DAILY, daily)
         } else {
             state.setDailyCompletedDate(today)
@@ -154,7 +158,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startFamilyEveryday() {
         val deck = resolveFilteredDeck(FAMILY_EVERYDAY_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (manager.prepareDeckForReview(deck).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
             startReview(Phase.FAMILY_EVERYDAY, deck)
         } else {
             startFamily()
@@ -183,7 +187,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startBedtime() {
         val deck = bedtimeDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (manager.prepareDeckForReview(deck).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
             startReview(Phase.BEDTIME, deck)
         } else {
             startHeartSutra()
@@ -192,7 +196,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startHeartSutra() {
         val deck = heartSutraDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (manager.prepareDeckForReview(deck).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
             startReview(Phase.HEART_SUTRA, deck)
         } else {
             finish()
@@ -235,8 +239,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         val child = lunchChildDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        val preparation = manager.prepareDeckForReview(child)
-        if (!preparation.ready) {
+        if (!ShadowRoundUi.prepareFilteredDeckForReview(this, child)) {
             lunchChildEmpty = true
             startLunchNormal()
             return
@@ -281,7 +284,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun runAlightComposition() {
         val deck = resolveFilteredDeck(COMPOSITION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (manager.prepareDeckForReview(deck).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
             startReview(Phase.ALIGHT, deck)
         } else {
             finish()
@@ -294,7 +297,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startMeditationCore() {
         val deck = resolveFilteredDeck(MEDITATION_CORE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (manager.prepareDeckForReview(deck).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
             startReview(Phase.MEDITATION_CORE, deck)
         } else {
             startMeditationMain()
@@ -303,7 +306,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startMeditationMain() {
         val deck = resolveFilteredDeck(MEDITATION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (manager.prepareDeckForReview(deck).ready) {
+        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
             startReview(Phase.MEDITATION_MAIN, deck)
         } else {
             finish()
@@ -329,7 +332,7 @@ class ShadowIntentActivity : AnkiActivity() {
             val filtered = withCol { decks.isFiltered(deckId) }
             val ready =
                 if (filtered) {
-                    manager.prepareDeckForReview(deckId).ready
+                    ShadowRoundUi.prepareFilteredDeckForReview(this, deckId)
                 } else {
                     withCol {
                         decks.select(deckId)

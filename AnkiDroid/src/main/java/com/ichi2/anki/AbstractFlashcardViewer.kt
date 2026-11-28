@@ -145,6 +145,7 @@ import com.ichi2.anki.security.AppPermissions
 import com.ichi2.anki.servicelayer.LanguageHintService.applyLanguageHint
 import com.ichi2.anki.servicelayer.NoteService.isMarked
 import com.ichi2.anki.settings.Prefs
+import com.ichi2.anki.shadow.ShadowRoundManager
 import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
 import com.ichi2.anki.snackbar.SnackbarBuilder
 import com.ichi2.anki.snackbar.showSnackbar
@@ -878,7 +879,11 @@ abstract class AbstractFlashcardViewer :
                 currentEase = rating
 
                 val answeredCardId = currentCard?.id ?: 0L
+                val answeredDeckId = currentCard?.did ?: 0L
                 answerCardInner(rating)
+                if (answeredDeckId != 0L) {
+                    runCatching { ShadowRoundManager(this@AbstractFlashcardViewer).onFilteredCardAnswered(answeredDeckId) }
+                }
                 if (intent?.getBooleanExtra(Reviewer.EXTRA_FINISH_AFTER_ONE_CARD, false) == true) {
                     setResult(
                         RESULT_OK,

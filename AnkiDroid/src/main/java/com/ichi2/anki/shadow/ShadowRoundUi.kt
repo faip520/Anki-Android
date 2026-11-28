@@ -61,6 +61,35 @@ object ShadowRoundUi {
         showThemedToast(activity, activity.getString(R.string.shadow_normal_conflicts_cleared), false)
     }
 
+    /**
+     * Reclaim cards held by other filters before reviewing a filtered deck.
+     * The dialog is informational and cannot be cancelled.
+     */
+    suspend fun prepareFilteredDeckForReview(
+        activity: FragmentActivity,
+        deckId: DeckId,
+        forceFullRebuild: Boolean = false,
+    ): Boolean {
+        val manager = ShadowRoundManager(activity)
+        val conflicts = manager.reviewConflicts(deckId)
+        if (conflicts.isNotEmpty()) {
+            val details = conflicts.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
+            suspendCancellableCoroutine { continuation ->
+                AlertDialog
+                    .Builder(activity)
+                    .setTitle(R.string.shadow_filtered_conflicts_title)
+                    .setMessage(activity.getString(R.string.shadow_filtered_conflicts_message, details))
+                    .setPositiveButton(R.string.shadow_normal_conflicts_ack) { _, _ ->
+                        if (continuation.isActive) continuation.resume(Unit)
+                    }.setCancelable(false)
+                    .show()
+            }
+            manager.reclaimForReview(deckId)
+            showThemedToast(activity, activity.getString(R.string.shadow_filtered_conflicts_cleared), false)
+        }
+        return manager.prepareDeckForReview(deckId, forceFullRebuild = forceFullRebuild).ready
+    }
+
     /** Saves the remaining cards of [deckId], then empties it. */
     suspend fun empty(
         activity: FragmentActivity,

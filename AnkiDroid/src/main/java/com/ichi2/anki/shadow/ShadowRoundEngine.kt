@@ -104,6 +104,50 @@ object ShadowRoundEngine {
     }
 
     /**
+     * Card ids matching [query] which are currently held by another filtered deck.
+     * Used when reclaiming cards into the target deck.
+     */
+    fun findConflictCids(
+        col: Collection,
+        query: String,
+        targetDeckId: DeckId,
+    ): List<Long> {
+        if (query.isBlank()) return emptyList()
+        val nodes = mutableListOf<Any>(query)
+        nodes +=
+            searchNode {
+                negated = searchNode { cardState = SearchNode.CardState.CARD_STATE_SUSPENDED }
+            }
+        nodes +=
+            searchNode {
+                negated = searchNode { cardState = SearchNode.CardState.CARD_STATE_BURIED }
+            }
+        nodes += searchNode { deck = "filtered" }
+        val targetName = col.decks.getLegacy(targetDeckId)?.name
+        if (targetName != null) {
+            nodes +=
+                searchNode {
+                    negated = searchNode { deck = targetName }
+                }
+        }
+        val matching = col.findCards(col.buildSearchString(nodes))
+        if (matching.isEmpty()) return emptyList()
+        val idList = matching.joinToString(",")
+        val cids = mutableListOf<Long>()
+        col.db
+            .query("SELECT id, did FROM cards WHERE id IN ($idList)")
+            .use { cursor ->
+                while (cursor.moveToNext()) {
+                    val did = cursor.getLong(1)
+                    if (did == targetDeckId) continue
+                    if (!col.decks.isFiltered(did)) continue
+                    cids += cursor.getLong(0)
+                }
+            }
+        return cids
+    }
+
+    /**
      * Filtered decks which currently hold cards whose home deck is [deckId] or
      * one of its subdecks. Used before reviewing a regular deck, whose scheduler
      * view cannot see cards currently borrowed by filtered decks.

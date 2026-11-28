@@ -196,6 +196,69 @@ class ShadowRoundManager(
         )
     }
 
+    /** Conflicts which must be reclaimed before this filtered deck is reviewed. */
+    suspend fun reviewConflicts(deckId: DeckId): List<ShadowConflict> {
+        val preset = ensurePreset(deckId) ?: return emptyList()
+        val query =
+            if (preset.remainingCids.isNotEmpty()) {
+                ShadowRoundEngine.cidSearch(preset.remainingCids.toList())
+            } else {
+                preset.search
+            }
+        if (query.isBlank()) return emptyList()
+        return withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
+    }
+
+    /**
+     * Save and empty decks which hold cards for the current filtered round,
+     * then rebuild the target with its current cards plus the reclaimed cards.
+     */
+    suspend fun reclaimForReview(deckId: DeckId): Boolean {
+        val preset = ensurePreset(deckId) ?: return false
+        val actual = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+        val query =
+            when {
+                preset.remainingCids.isNotEmpty() ->
+                    ShadowRoundEngine.cidSearch(preset.remainingCids.toList())
+                preset.search.isNotBlank() -> preset.search
+                else -> return false
+            }
+        val conflicts = withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
+        if (conflicts.isEmpty()) return false
+        val conflictCids = withCol { ShadowRoundEngine.findConflictCids(this, query, deckId) }
+        saveAndEmptyConflicts(conflicts)
+        val desired =
+            when {
+                actual.isNotEmpty() -> actual + conflictCids
+                preset.remainingCids.isNotEmpty() -> preset.remainingCids + conflictCids
+                else -> null
+            }
+        withCol {
+            decks.select(deckId)
+            if (desired != null) {
+                ShadowRoundEngine.buildDeck(this, preset, ShadowRoundEngine.cidSearch(desired))
+            } else {
+                ShadowRoundEngine.buildDeck(this, preset, preset.search)
+            }
+        }
+        store.upsert(preset.copy(remainingCids = emptySet()))
+        store.setActive(preset.id)
+        return hasCards(deckId)
+    }
+
+    /** A normal filtered answer reached an empty deck: the saved round is complete. */
+    suspend fun onFilteredCardAnswered(deckId: DeckId) {
+        val preset = store.findByDeckId(deckId) ?: return
+        if (preset.remainingCids.isEmpty()) return
+        val empty =
+            withCol {
+                decks.isFiltered(deckId) && ShadowRoundEngine.cardCount(this, deckId) == 0
+            }
+        if (!empty) return
+        store.upsert(preset.copy(remainingCids = emptySet()))
+        if (store.activePresetId() == preset.id) store.setActive(null)
+    }
+
     /**
      * Prepare a filtered deck for review without exposing rebuild internals.
      * The caller only sees whether cards are ready and whether this call

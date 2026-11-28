@@ -2464,8 +2464,12 @@ open class DeckPicker :
         launchCatchingTask {
             val deckId = withCol { decks.selected() }
             val isFiltered = withCol { decks.isFiltered(deckId) }
-            if (!isFiltered && deckId != 0L) {
-                ShadowRoundUi.prepareNormalDeckForReview(this@DeckPicker, deckId)
+            if (deckId != 0L) {
+                if (isFiltered) {
+                    ShadowRoundUi.prepareFilteredDeckForReview(this@DeckPicker, deckId)
+                } else {
+                    ShadowRoundUi.prepareNormalDeckForReview(this@DeckPicker, deckId)
+                }
                 updateDeckList()
             }
             reviewLauncher.navigate(ReviewDeckDestination.CurrentDeck)

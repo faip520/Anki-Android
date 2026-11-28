@@ -68,4 +68,11 @@ Computer Common
     <string name="shadow_intent_dinner_body">按 Scheduler 复习普通卡组集合 Computer Common。打开前若卡片被筛选卡组占用，会按普通卡组确认流程保存并清空占用者。</string>
     <string name="shadow_intent_meditation_title">meditation</string>
     <string name="shadow_intent_meditation_body">先通过 Shadow 准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。准备后没有卡片的卡组会跳过。</string>
+    <string name="shadow_filtered_conflicts_title">有筛选卡组占用了本轮的卡片</string>
+    <string name="shadow_filtered_conflicts_message">以下筛选卡组占用了当前轮次的卡片：
+
+%1$s
+
+点击“我知道了”后会保存它们的学习进度并清空，把卡片收回到当前卡组。</string>
+    <string name="shadow_filtered_conflicts_cleared">已收回被其他筛选卡组占用的卡片。</string>
 </resources>
