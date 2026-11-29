@@ -36,6 +36,7 @@ import com.ichi2.anki.libanki.undoLabel
 import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.anki.reviewreminders.ReviewReminderScope
 import com.ichi2.anki.reviewreminders.ScheduleRemindersFragment
+import com.ichi2.anki.shadow.ShadowRoundUi
 import com.ichi2.anki.startup.ensureStorageIsReady
 import com.ichi2.anki.utils.ext.setFragmentResultListener
 import com.ichi2.ui.RtlCompliantActionProvider
@@ -84,11 +85,17 @@ class StudyOptionsActivity :
         }
         registerStudyOptionsStudyHandler {
             Timber.i("Opening study screen from study options screen")
-            val reviewer = with(DeferredNavigation) { ReviewDeckDestination.CurrentDeck.toIntent() }
-            // go back to DeckPicker after studying when not in tablet mode
-            reviewer.flags = Intent.FLAG_ACTIVITY_FORWARD_RESULT
-            startActivity(reviewer)
-            finish()
+            launchCatchingTask {
+                val deckId = withCol { decks.selected() }
+                if (withCol { decks.isFiltered(deckId) }) {
+                    ShadowRoundUi.prepareFilteredDeckForReview(this@StudyOptionsActivity, deckId)
+                }
+                val reviewer = with(DeferredNavigation) { ReviewDeckDestination.CurrentDeck.toIntent() }
+                // go back to DeckPicker after studying when not in tablet mode
+                reviewer.flags = Intent.FLAG_ACTIVITY_FORWARD_RESULT
+                startActivity(reviewer)
+                finish()
+            }
         }
         registerStudyOptionsAddEditReminderHandler { did: DeckId ->
             Timber.i("Opening review reminders screen from study options screen")

@@ -2291,6 +2291,10 @@ open class DeckPicker :
             updateDeckList()
         }
 
+        val filtered = withCol { decks.isFiltered(did) }
+        if (filtered) {
+            ShadowRoundUi.prepareFilteredDeckForReview(this@DeckPicker, did)
+        }
         val study =
             withCol {
                 decks.select(did)

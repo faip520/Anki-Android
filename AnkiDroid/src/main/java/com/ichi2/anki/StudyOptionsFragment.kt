@@ -113,10 +113,12 @@ class StudyOptionsFragment :
                     showCustomStudyContextMenu()
                 } else {
                     launchCatchingTask {
-                        if (!viewModel.isFilteredDeck) {
+                        if (viewModel.isFilteredDeck) {
+                            ShadowRoundUi.prepareFilteredDeckForReview(requireActivity(), viewModel.selectedDeckId)
+                        } else {
                             ShadowRoundUi.prepareNormalDeckForReview(requireActivity(), viewModel.selectedDeckId)
-                            viewModel.refreshData()
                         }
+                        viewModel.refreshData()
                         val refreshedState = viewModel.state
                         if (refreshedState !is StudyOptionsState.Empty && refreshedState !is StudyOptionsState.Congrats) {
                             parentFragmentManager.setStudyOptionsStudyResult()
