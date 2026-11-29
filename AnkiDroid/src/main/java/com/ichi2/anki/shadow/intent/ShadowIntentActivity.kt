@@ -39,6 +39,10 @@ class ShadowIntentActivity : AnkiActivity() {
     private var cycleIndex = 0
     private var bedtimeDeckId: DeckId? = null
     private var heartSutraDeckId: DeckId? = null
+    private var boardChildDeckId: DeckId? = null
+    private var boardNormalDeckId: DeckId? = null
+    private var boardChildRemaining = 0
+    private var boardChildEmpty = false
     private var lunchChildDeckId: DeckId? = null
     private var lunchNormalDeckId: DeckId? = null
     private var lunchChildRemaining = 0
@@ -132,6 +136,10 @@ class ShadowIntentActivity : AnkiActivity() {
         leaveEveryEmpty = false
         bedtimeDeckId = null
         heartSutraDeckId = null
+        boardChildDeckId = null
+        boardNormalDeckId = null
+        boardChildRemaining = 0
+        boardChildEmpty = false
         lunchChildDeckId = null
         lunchNormalDeckId = null
         lunchChildRemaining = 0
@@ -245,17 +253,48 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runBoardCommonSense() {
-        val deck = resolveDeck(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        ShadowRoundUi.prepareNormalDeckForReview(this, deck)
+        val child = resolveFirstFilteredChild(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        val normal = resolveDeck(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        boardChildDeckId = child
+        boardNormalDeckId = normal
+        startBoardChildBatch()
+    }
+
+    private suspend fun startBoardChildBatch() {
+        boardChildRemaining = 3
+        boardChildEmpty = false
+        startNextBoardChild()
+    }
+
+    private suspend fun startNextBoardChild() {
+        if (boardChildRemaining <= 0) {
+            startBoardNormal()
+            return
+        }
+        val child = boardChildDeckId ?: return fail(R.string.shadow_intent_deck_missing)
+        if (!ShadowRoundUi.prepareFilteredDeckForReview(this, child)) {
+            boardChildEmpty = true
+            startBoardNormal()
+            return
+        }
+        boardChildRemaining--
+        startReview(Phase.BOARD_CHILD, child, oneCard = true)
+    }
+
+    private suspend fun startBoardNormal() {
+        val normal = boardNormalDeckId ?: return fail(R.string.shadow_intent_deck_missing)
+        ShadowRoundUi.prepareNormalDeckForReview(this, normal)
         val available =
             withCol {
-                decks.select(deck)
+                decks.select(normal)
                 currentDeckStudyState().availability == StudyAvailability.CardsAvailable
             }
         if (available) {
-            startReview(Phase.BOARD, deck)
-        } else {
+            startReview(Phase.BOARD_NORMAL, normal, oneCard = true)
+        } else if (boardChildEmpty) {
             finish()
+        } else {
+            startBoardChildBatch()
         }
     }
 
@@ -523,6 +562,31 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
 
+        if (phase == Phase.BOARD_CHILD) {
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask {
+                if (boardChildRemaining > 0) {
+                    startNextBoardChild()
+                } else {
+                    startBoardNormal()
+                }
+            }
+            return
+        }
+        if (phase == Phase.BOARD_NORMAL) {
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask { startBoardChildBatch() }
+            return
+        }
+
         if (phase == Phase.CYCLE) {
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode == RESULT_OK && answeredCardId != 0L) {
@@ -612,9 +676,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
         val deckId = activeDeckId ?: return finish()
         launchCatchingTask {
-            if (phase == Phase.FAMILY || phase == Phase.BOARD || phase == Phase.ALIGHT ||
-                phase == Phase.DINNER
-            ) {
+            if (phase == Phase.FAMILY || phase == Phase.ALIGHT || phase == Phase.DINNER) {
                 finish()
                 return@launchCatchingTask
             }
@@ -629,7 +691,8 @@ class ShadowIntentActivity : AnkiActivity() {
                 Phase.FAMILY_EVERYDAY -> startFamily()
                 Phase.BEDTIME -> startHeartSutra()
                 Phase.HEART_SUTRA -> finish()
-                Phase.BOARD -> finish()
+                Phase.BOARD_CHILD -> finish()
+                Phase.BOARD_NORMAL -> finish()
                 Phase.ALIGHT -> finish()
                 Phase.LUNCH_CHILD -> finish()
                 Phase.LUNCH_NORMAL -> finish()
@@ -699,7 +762,8 @@ class ShadowIntentActivity : AnkiActivity() {
         FAMILY,
         BEDTIME,
         HEART_SUTRA,
-        BOARD,
+        BOARD_CHILD,
+        BOARD_NORMAL,
         ALIGHT,
         LUNCH_CHILD,
         LUNCH_NORMAL,

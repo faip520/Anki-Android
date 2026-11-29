@@ -46,7 +46,7 @@ Computer Common
 两个卡组复习前都会自动重建，第二个卡组完成后结束。</string>
     <string name="shadow_progress_preserved">已保留当前进度，无需重建。</string>
     <string name="shadow_intent_board_title">board_common_sense</string>
-    <string name="shadow_intent_board_body">按 Scheduler 复习普通卡组集合 Common Sense，不创建筛选卡组，也不强制刷新学习进度。</string>
+    <string name="shadow_intent_board_body">先连续复习 Common Sense 下第一个筛选子卡组的 3 张卡，再复习普通 Common Sense 的 1 张卡，如此循环。每次切换卡组都会通过 Shadow 准备；普通卡组进入前会回收被占用的卡。</string>
     <string name="shadow_intent_alight_title">alight_composition</string>
     <string name="shadow_intent_alight_body">先按现有进度重建筛选卡组 💗摄影::构图，再完整复习其中的卡片。如果卡组已空，则按原始筛选条件开始新一轮。</string>
     <string name="shadow_normal_conflicts_title">有筛选卡组占用了本卡组的卡片</string>
