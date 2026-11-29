@@ -881,8 +881,9 @@ abstract class AbstractFlashcardViewer :
                 val answeredCardId = currentCard?.id ?: 0L
                 val answeredDeckId = currentCard?.did ?: 0L
                 answerCardInner(rating)
-                if (answeredDeckId != 0L) {
-                    runCatching { ShadowRoundManager(this@AbstractFlashcardViewer).onFilteredCardAnswered(answeredDeckId) }
+                if (answeredDeckId != 0L && answeredCardId != 0L) {
+                    ShadowRoundManager(this@AbstractFlashcardViewer)
+                        .onFilteredCardAnswered(answeredDeckId, answeredCardId)
                 }
                 if (intent?.getBooleanExtra(Reviewer.EXTRA_FINISH_AFTER_ONE_CARD, false) == true) {
                     setResult(

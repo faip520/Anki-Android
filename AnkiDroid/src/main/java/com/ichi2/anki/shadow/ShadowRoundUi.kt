@@ -84,10 +84,12 @@ object ShadowRoundUi {
                     }.setCancelable(false)
                     .show()
             }
-            manager.reclaimForReview(deckId)
+        }
+        val ready = manager.prepareDeckForReview(deckId, forceFullRebuild = forceFullRebuild).ready
+        if (conflicts.isNotEmpty()) {
             showThemedToast(activity, activity.getString(R.string.shadow_filtered_conflicts_cleared), false)
         }
-        return manager.prepareDeckForReview(deckId, forceFullRebuild = forceFullRebuild).ready
+        return ready
     }
 
     /** Saves the remaining cards of [deckId], then empties it. */

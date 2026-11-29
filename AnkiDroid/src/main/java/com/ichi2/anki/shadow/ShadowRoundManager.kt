@@ -10,6 +10,12 @@ import anki.decks.FilteredDeckForUpdate
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.libanki.DeckId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Coordinates filtered-deck rebuild/empty actions with the local random-round state.
@@ -197,82 +203,42 @@ class ShadowRoundManager(
     }
 
     /** Conflicts which must be reclaimed before this filtered deck is reviewed. */
-    suspend fun reviewConflicts(deckId: DeckId): List<ShadowConflict> {
-        val preset = ensurePreset(deckId) ?: return emptyList()
-        val query =
-            if (preset.remainingCids.isNotEmpty()) {
-                ShadowRoundEngine.cidSearch(preset.remainingCids.toList())
-            } else {
-                preset.search
+    suspend fun reviewConflicts(deckId: DeckId): List<ShadowConflict> =
+        progressMutex.withLock {
+            val preset = ensurePreset(deckId) ?: return@withLock emptyList()
+            if (preset.remainingCids.isEmpty()) {
+                val current = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+                if (current.isNotEmpty()) {
+                    store.upsert(preset.copy(remainingCids = current.toSet()))
+                }
+                return@withLock emptyList()
             }
-        if (query.isBlank()) return emptyList()
-        val actualCount = withCol { ShadowRoundEngine.cardCount(this, deckId) }
-        val includeNormal = actualCount == 0 && preset.remainingCids.isNotEmpty()
-        return withCol {
-            ShadowRoundEngine.findConflicts(this, query, deckId, includeNormalDecks = includeNormal)
-        }
-    }
-
-    /**
-     * Save and empty decks which hold cards for the current filtered round,
-     * then rebuild the target with its current cards plus the reclaimed cards.
-     */
-    suspend fun reclaimForReview(deckId: DeckId): Boolean {
-        val preset = ensurePreset(deckId) ?: return false
-        val actual = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
-        val query =
-            when {
-                preset.remainingCids.isNotEmpty() ->
-                    ShadowRoundEngine.cidSearch(preset.remainingCids.toList())
-                preset.search.isNotBlank() -> preset.search
-                else -> return false
-            }
-        val includeNormal = actual.isEmpty() && preset.remainingCids.isNotEmpty()
-        val conflicts =
+            val query = ShadowRoundEngine.cidSearch(preset.remainingCids.toList())
             withCol {
-                ShadowRoundEngine.findConflicts(this, query, deckId, includeNormalDecks = includeNormal)
-            }
-        if (conflicts.isEmpty()) return false
-        val conflictCids =
-            withCol {
-                ShadowRoundEngine.findConflictCids(
+                ShadowRoundEngine.findConflicts(
                     this,
                     query,
                     deckId,
-                    includeNormalDecks = includeNormal,
+                    includeNormalDecks = true,
                 )
             }
-        saveAndEmptyConflicts(conflicts)
-        val desired =
-            when {
-                actual.isNotEmpty() -> actual + conflictCids
-                preset.remainingCids.isNotEmpty() -> preset.remainingCids + conflictCids
-                else -> null
-            }
-        withCol {
-            decks.select(deckId)
-            if (desired != null) {
-                ShadowRoundEngine.buildDeck(this, preset, ShadowRoundEngine.cidSearch(desired))
-            } else {
-                ShadowRoundEngine.buildDeck(this, preset, preset.search)
+        }
+
+    /** A filtered answer happened; update the pending set off the main thread. */
+    fun onFilteredCardAnswered(
+        deckId: DeckId,
+        cardId: Long,
+    ) {
+        progressScope.launch {
+            progressMutex.withLock {
+                val preset = store.findByDeckId(deckId) ?: return@withLock
+                if (preset.remainingCids.isEmpty()) return@withLock
+                val remaining = preset.remainingCids - cardId
+                if (remaining != preset.remainingCids) {
+                    store.upsert(preset.copy(remainingCids = remaining))
+                }
             }
         }
-        store.upsert(preset.copy(remainingCids = emptySet()))
-        store.setActive(preset.id)
-        return hasCards(deckId)
-    }
-
-    /** A normal filtered answer reached an empty deck: the saved round is complete. */
-    suspend fun onFilteredCardAnswered(deckId: DeckId) {
-        val preset = store.findByDeckId(deckId) ?: return
-        if (preset.remainingCids.isEmpty()) return
-        val empty =
-            withCol {
-                decks.isFiltered(deckId) && ShadowRoundEngine.cardCount(this, deckId) == 0
-            }
-        if (!empty) return
-        store.upsert(preset.copy(remainingCids = emptySet()))
-        if (store.activePresetId() == preset.id) store.setActive(null)
     }
 
     /**
@@ -283,30 +249,49 @@ class ShadowRoundManager(
     suspend fun prepareDeckForReview(
         deckId: DeckId,
         forceFullRebuild: Boolean = false,
-    ): ShadowDeckPreparation {
-        val preset = ensurePreset(deckId) ?: return ShadowDeckPreparation(false, false)
-        if (forceFullRebuild) {
-            if (preset.search.isBlank()) return ShadowDeckPreparation(false, false)
-            val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
+    ): ShadowDeckPreparation =
+        progressMutex.withLock {
+            val preset = ensurePreset(deckId) ?: return@withLock ShadowDeckPreparation(false, false)
+            if (forceFullRebuild) {
+                if (preset.search.isBlank()) return@withLock ShadowDeckPreparation(false, false)
+                val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
+                executeRebuild(
+                    RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
+                    clearConflicts = true,
+                )
+                val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+                store.upsert(preset.copy(remainingCids = built.toSet()))
+                return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
+            }
+
+            val actual = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+            if (preset.remainingCids.isEmpty()) {
+                if (actual.isNotEmpty()) {
+                    store.upsert(preset.copy(remainingCids = actual.toSet()))
+                    return@withLock ShadowDeckPreparation(true, false)
+                }
+                if (preset.search.isBlank()) return@withLock ShadowDeckPreparation(false, false)
+                val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
+                executeRebuild(
+                    RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
+                    clearConflicts = true,
+                )
+                val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+                store.upsert(preset.copy(remainingCids = built.toSet()))
+                return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
+            }
+
+            val pending = preset.remainingCids + actual
+            val query = ShadowRoundEngine.cidSearch(pending.toList())
+            val conflicts = withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
             executeRebuild(
-                RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
+                RebuildPlan(preset, RebuildSource.CardIds(pending.toList()), conflicts),
                 clearConflicts = true,
             )
-            store.upsert(preset.copy(remainingCids = emptySet()))
-            return ShadowDeckPreparation(hasCards(deckId), true)
+            val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+            store.upsert(preset.copy(remainingCids = built.toSet()))
+            ShadowDeckPreparation(built.isNotEmpty(), false)
         }
-        val count = withCol { ShadowRoundEngine.cardCount(this, deckId) }
-        if (count > 0 && preset.remainingCids.isEmpty()) {
-            // The deck already contains its current progress, but no checkpoint
-            // has been saved yet. Rebuilding from the original search would
-            // re-add reviewed cards.
-            return ShadowDeckPreparation(true, false)
-        }
-        val plan = prepareRebuild(deckId) ?: return ShadowDeckPreparation(false, false)
-        val fullRebuild = plan.source is RebuildSource.Search
-        executeRebuild(plan, clearConflicts = true)
-        return ShadowDeckPreparation(hasCards(deckId), fullRebuild)
-    }
 
     /** Boolean readiness check for callers which must not inspect card counts. */
     suspend fun hasCards(deckId: DeckId): Boolean = withCol { ShadowRoundEngine.cardCount(this, deckId) > 0 }
@@ -354,4 +339,9 @@ class ShadowRoundManager(
         val search: String,
         val reschedule: Boolean,
     )
+
+    private companion object {
+        val progressMutex = Mutex()
+        val progressScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
 }
