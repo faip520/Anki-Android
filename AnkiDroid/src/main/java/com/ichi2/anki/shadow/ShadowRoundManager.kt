@@ -233,7 +233,7 @@ class ShadowRoundManager(
             progressMutex.withLock {
                 val preset = store.findByDeckId(deckId) ?: return@withLock
                 if (preset.remainingCids.isEmpty()) return@withLock
-                val remaining = preset.remainingCids - cardId
+                val remaining = ShadowPendingProgress(preset.remainingCids).withoutAnswered(cardId).cids
                 if (remaining != preset.remainingCids) {
                     store.upsert(preset.copy(remainingCids = remaining))
                 }
@@ -281,7 +281,7 @@ class ShadowRoundManager(
                 return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
             }
 
-            val pending = preset.remainingCids + actual
+            val pending = ShadowPendingProgress(preset.remainingCids).mergedWith(actual).cids
             val query = ShadowRoundEngine.cidSearch(pending.toList())
             val conflicts = withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
             executeRebuild(

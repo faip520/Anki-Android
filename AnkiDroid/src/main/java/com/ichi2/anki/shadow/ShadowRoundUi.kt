@@ -72,19 +72,21 @@ object ShadowRoundUi {
     ): Boolean {
         val manager = ShadowRoundManager(activity)
         val conflicts = manager.reviewConflicts(deckId)
-        if (conflicts.isNotEmpty()) {
-            val details = conflicts.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
-            suspendCancellableCoroutine { continuation ->
-                AlertDialog
-                    .Builder(activity)
-                    .setTitle(R.string.shadow_filtered_conflicts_title)
-                    .setMessage(activity.getString(R.string.shadow_filtered_conflicts_message, details))
-                    .setPositiveButton(R.string.shadow_normal_conflicts_ack) { _, _ ->
-                        if (continuation.isActive) continuation.resume(Unit)
-                    }.setCancelable(false)
-                    .show()
+        val prompt =
+            ShadowConflictPrompt { pending ->
+                val details = pending.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
+                suspendCancellableCoroutine { continuation ->
+                    AlertDialog
+                        .Builder(activity)
+                        .setTitle(R.string.shadow_filtered_conflicts_title)
+                        .setMessage(activity.getString(R.string.shadow_filtered_conflicts_message, details))
+                        .setPositiveButton(R.string.shadow_normal_conflicts_ack) { _, _ ->
+                            if (continuation.isActive) continuation.resume(Unit)
+                        }.setCancelable(false)
+                        .show()
+                }
             }
-        }
+        ShadowConflictConfirmation(prompt).confirm(conflicts)
         val ready = manager.prepareDeckForReview(deckId, forceFullRebuild = forceFullRebuild).ready
         if (conflicts.isNotEmpty()) {
             showThemedToast(activity, activity.getString(R.string.shadow_filtered_conflicts_cleared), false)
