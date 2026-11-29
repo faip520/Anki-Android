@@ -74,6 +74,11 @@ class ShadowIntentCatalogActivity : AnkiActivity() {
             getString(R.string.shadow_intent_meditation_title),
             getString(R.string.shadow_intent_meditation_body),
         )
+        addSection(
+            root,
+            getString(R.string.shadow_intent_morning_title),
+            getString(R.string.shadow_intent_morning_body),
+        )
         addSection(root, getString(R.string.shadow_intent_catalog_behavior), getString(R.string.shadow_intent_catalog_behavior_body))
         addSection(root, getString(R.string.shadow_intent_catalog_decks), getString(R.string.shadow_intent_catalog_decks_body))
         addSection(root, getString(R.string.shadow_intent_catalog_example), example())

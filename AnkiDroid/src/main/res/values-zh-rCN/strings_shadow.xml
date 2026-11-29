@@ -31,12 +31,12 @@ Computer Common
 
 每个筛选卡组复习前都会按现有进度自动重建；冲突筛选卡组会先保存进度再清空。普通卡组按 Scheduler 判断，没有可学卡就跳过。当前卡组索引跨天保留。</string>
     <string name="shadow_intent_arrive_home_title">arrive_home</string>
-    <string name="shadow_intent_arrive_home_body">先执行离开每次和离开每日序列，再按顺序复习家人卡组：
+    <string name="shadow_intent_arrive_home_body">按顺序复习家人卡组：
 
 🎉生活相关::家人everyday
 🎉生活相关::家人
 
-家人everyday 按当前进度复习，空卡组会先重建；家人按 Scheduler 复习今天可用的卡。</string>
+家人everyday 先通过 Shadow 准备；家人按 Scheduler 复习。不再包含离开每次和离开每日。</string>
     <string name="shadow_intent_bedtime_title">bedtime</string>
     <string name="shadow_intent_bedtime_body">按顺序重建并复习以下筛选卡组的全部卡片：
 
@@ -82,4 +82,6 @@ Computer Common
     <string name="shadow_shortcut_deck_missing">找不到 KnowledgeBase 卡组。</string>
     <string name="shadow_shortcut_unavailable">当前桌面不支持添加快捷方式。</string>
     <string name="shadow_shortcut_requested">已请求添加快捷方式。</string>
+    <string name="shadow_intent_morning_title">morning</string>
+    <string name="shadow_intent_morning_body">依次复习 Everyday 两张、everyday（乱序）两张、佛法everyday 一张、生死两张，最后完整复习 🎉生活相关::早起routine。每次切换卡组前都会通过 Shadow 准备。</string>
 </resources>

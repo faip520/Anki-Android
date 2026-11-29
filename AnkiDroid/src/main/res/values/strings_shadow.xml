@@ -117,12 +117,12 @@ Computer Common
 
 Each filtered deck is rebuilt from its saved progress before use; conflicting filtered decks are saved and emptied automatically. Regular decks follow the scheduler and are skipped when nothing is available. The next-deck index is kept across days.</string>
     <string name="shadow_intent_arrive_home_title">arrive_home</string>
-    <string name="shadow_intent_arrive_home_body">Runs the leave-every-time and leave-daily sequence first, then reviews the family decks in order:
+    <string name="shadow_intent_arrive_home_body">Reviews the family decks in order:
 
 🎉生活相关::家人everyday
 🎉生活相关::家人
 
-家人everyday is reviewed from its current progress; if it is empty it is rebuilt first. 家人 follows the normal scheduler and finishes today\'s available cards.</string>
+家人everyday is prepared through Shadow first; 家人 follows the normal scheduler. Leave decks are not part of this intent.</string>
     <string name="shadow_intent_bedtime_title">bedtime</string>
     <string name="shadow_intent_bedtime_body">Rebuilds and reviews every card in these filtered decks, in order:
 
@@ -164,4 +164,6 @@ Clear the saved progress?</string>
     <string name="shadow_shortcut_deck_missing">Deck KnowledgeBase was not found.</string>
     <string name="shadow_shortcut_unavailable">This launcher does not support adding shortcuts.</string>
     <string name="shadow_shortcut_requested">Shortcut request sent.</string>
+    <string name="shadow_intent_morning_title">morning</string>
+    <string name="shadow_intent_morning_body">Reviews two cards from Everyday, two from everyday（乱序）, one from 佛法everyday, two from 生死, then all of 🎉生活相关::早起routine. Each deck switch is prepared through Shadow first.</string>
 </resources>
