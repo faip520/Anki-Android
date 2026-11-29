@@ -63,6 +63,7 @@ object ShadowRoundEngine {
         col: Collection,
         query: String,
         targetDeckId: DeckId?,
+        includeNormalDecks: Boolean = false,
     ): List<ShadowConflict> {
         if (query.isBlank()) return emptyList()
         val nodes = mutableListOf<Any>(query)
@@ -74,7 +75,9 @@ object ShadowRoundEngine {
             searchNode {
                 negated = searchNode { cardState = SearchNode.CardState.CARD_STATE_BURIED }
             }
-        nodes += searchNode { deck = "filtered" }
+        if (!includeNormalDecks) {
+            nodes += searchNode { deck = "filtered" }
+        }
         targetDeckId
             ?.let { col.decks.getLegacy(it)?.name }
             ?.let { targetName ->
@@ -95,8 +98,8 @@ object ShadowRoundEngine {
                 while (cursor.moveToNext()) {
                     val did = cursor.getLong(0)
                     if (targetDeckId != null && did == targetDeckId) continue
-                    if (!col.decks.isFiltered(did)) continue
-                    val name = col.decks.getLegacy(did)?.name ?: "Filtered deck $did"
+                    if (!includeNormalDecks && !col.decks.isFiltered(did)) continue
+                    val name = col.decks.getLegacy(did)?.name ?: "Deck $did"
                     conflicts += ShadowConflict(did, name, cursor.getInt(1))
                 }
             }
@@ -111,6 +114,7 @@ object ShadowRoundEngine {
         col: Collection,
         query: String,
         targetDeckId: DeckId,
+        includeNormalDecks: Boolean = false,
     ): List<Long> {
         if (query.isBlank()) return emptyList()
         val nodes = mutableListOf<Any>(query)
@@ -122,7 +126,9 @@ object ShadowRoundEngine {
             searchNode {
                 negated = searchNode { cardState = SearchNode.CardState.CARD_STATE_BURIED }
             }
-        nodes += searchNode { deck = "filtered" }
+        if (!includeNormalDecks) {
+            nodes += searchNode { deck = "filtered" }
+        }
         val targetName = col.decks.getLegacy(targetDeckId)?.name
         if (targetName != null) {
             nodes +=
@@ -140,7 +146,7 @@ object ShadowRoundEngine {
                 while (cursor.moveToNext()) {
                     val did = cursor.getLong(1)
                     if (did == targetDeckId) continue
-                    if (!col.decks.isFiltered(did)) continue
+                    if (!includeNormalDecks && !col.decks.isFiltered(did)) continue
                     cids += cursor.getLong(0)
                 }
             }

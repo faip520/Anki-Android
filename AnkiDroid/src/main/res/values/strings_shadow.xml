@@ -154,9 +154,9 @@ Clear the saved progress?</string>
     <string name="shadow_intent_dinner_body">Alternates one card from Computer Common and one from 算法::算法Hot100 until the user exits. Filtered decks are prepared through Shadow each turn; regular decks follow the scheduler and reclaim borrowed cards first.</string>
     <string name="shadow_intent_meditation_title">meditation</string>
     <string name="shadow_intent_meditation_body">Prepares the filtered 💗佛法::入定核心 deck through Shadow and reviews it, then prepares and reviews 💗佛法::入定. A deck without cards after preparation is skipped.</string>
-    <string name="shadow_filtered_conflicts_title">Filtered cards are held elsewhere</string>
-    <string name="shadow_filtered_conflicts_message">These filtered decks hold cards for this round:\n\n%1$s\n\nTheir progress will be saved, the decks will be emptied, and the cards will be reclaimed.</string>
-    <string name="shadow_filtered_conflicts_cleared">Reclaimed cards held by other filtered decks.</string>
+    <string name="shadow_filtered_conflicts_title">Cards are held elsewhere</string>
+    <string name="shadow_filtered_conflicts_message">These decks hold cards for this round:\n\n%1$s\n\nFiltered decks will be saved and emptied, and all cards will be reclaimed.</string>
+    <string name="shadow_filtered_conflicts_cleared">Reclaimed cards held by other decks.</string>
     <string name="shadow_create_note_shortcut">Shortcut</string>
     <string name="shadow_create_note_shortcut_description">Create a new-card home screen shortcut</string>
     <string name="shadow_shortcut_short_label">New card</string>

@@ -206,7 +206,11 @@ class ShadowRoundManager(
                 preset.search
             }
         if (query.isBlank()) return emptyList()
-        return withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
+        val actualCount = withCol { ShadowRoundEngine.cardCount(this, deckId) }
+        val includeNormal = actualCount == 0 && preset.remainingCids.isNotEmpty()
+        return withCol {
+            ShadowRoundEngine.findConflicts(this, query, deckId, includeNormalDecks = includeNormal)
+        }
     }
 
     /**
@@ -223,9 +227,21 @@ class ShadowRoundManager(
                 preset.search.isNotBlank() -> preset.search
                 else -> return false
             }
-        val conflicts = withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
+        val includeNormal = actual.isEmpty() && preset.remainingCids.isNotEmpty()
+        val conflicts =
+            withCol {
+                ShadowRoundEngine.findConflicts(this, query, deckId, includeNormalDecks = includeNormal)
+            }
         if (conflicts.isEmpty()) return false
-        val conflictCids = withCol { ShadowRoundEngine.findConflictCids(this, query, deckId) }
+        val conflictCids =
+            withCol {
+                ShadowRoundEngine.findConflictCids(
+                    this,
+                    query,
+                    deckId,
+                    includeNormalDecks = includeNormal,
+                )
+            }
         saveAndEmptyConflicts(conflicts)
         val desired =
             when {
