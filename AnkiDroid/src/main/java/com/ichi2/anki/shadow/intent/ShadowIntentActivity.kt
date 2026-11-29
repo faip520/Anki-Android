@@ -21,6 +21,8 @@ import com.ichi2.anki.study.StudyAvailability
 import com.ichi2.anki.study.currentDeckStudyState
 import kotlinx.coroutines.Job
 import timber.log.Timber
+import java.text.Normalizer
+import java.util.Locale
 
 /**
  * Small, exported entry point used by other apps to start one of the known
@@ -349,7 +351,7 @@ class ShadowIntentActivity : AnkiActivity() {
             listOf(
                 COMPUTER_COMMON_DECK_NAME,
                 HOT100_DECK_NAME,
-            ).map { name -> resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing) }
+            ).map { name -> resolveDeck(name) ?: return failNamed(name) }
         dinnerDeckIds = decks
         startDinnerTurn(0)
     }
@@ -734,14 +736,34 @@ class ShadowIntentActivity : AnkiActivity() {
     private suspend fun resolveDeck(name: String): DeckId? =
         withCol {
             decks.byName(name)?.id
-                ?: decks
-                    .allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
-                    .firstOrNull { it.name.endsWith("::$name") }
-                    ?.id
+                ?: run {
+                    val all = decks.allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
+                    val normalized = normalizeDeckName(name)
+                    val basename = normalizeDeckName(name.substringAfterLast("::"))
+                    all
+                        .firstOrNull { entry ->
+                            val actual = normalizeDeckName(entry.name)
+                            actual == normalized ||
+                                actual.endsWith("::$normalized") ||
+                                actual == basename ||
+                                actual.endsWith("::$basename")
+                        }?.id
+                }
         }
+
+    private fun normalizeDeckName(name: String): String =
+        Normalizer
+            .normalize(name, Normalizer.Form.NFKC)
+            .replace(Regex("\\s+"), "")
+            .lowercase(Locale.ROOT)
 
     private fun fail(message: Int) {
         showThemedToast(this, getString(message), false)
+        finish()
+    }
+
+    private fun failNamed(name: String) {
+        showThemedToast(this, getString(R.string.shadow_intent_deck_missing_named, name), false)
         finish()
     }
 
@@ -799,7 +821,7 @@ class ShadowIntentActivity : AnkiActivity() {
         const val COMPOSITION_DECK_NAME = "💗摄影::构图"
         const val MALIN_DECK_NAME = "💗佛法::马林思维"
         const val COMPUTER_COMMON_DECK_NAME = "Computer Common"
-        const val HOT100_DECK_NAME = "算法::算法Hot100"
+        const val HOT100_DECK_NAME = "算法Hot100"
         const val MEDITATION_CORE_DECK_NAME = "💗佛法::入定核心"
         const val MEDITATION_DECK_NAME = "💗佛法::入定"
         const val LUNCH_PARENT_DECK_NAME = "💗佛法"

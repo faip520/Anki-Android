@@ -65,7 +65,7 @@ Computer Common
     <string name="shadow_intent_lunch_title">lunch_malin</string>
     <string name="shadow_intent_lunch_body">先连续复习 💗佛法 下第一个筛选子卡组的 3 张卡，再复习 💗佛法::马林思维 的 1 张卡，如此循环直到退出。筛选子卡组每轮都通过 Shadow 准备；马林思维按普通 Scheduler 复习。</string>
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
-    <string name="shadow_intent_dinner_body">Computer Common 与 算法::算法Hot100 交替复习，每轮各一张，直到用户退出。筛选卡组每轮通过 Shadow 准备；普通卡组按 Scheduler，并在进入前回收被占用的卡片。</string>
+    <string name="shadow_intent_dinner_body">Computer Common 与 算法Hot100 交替复习，每轮各一张，直到用户退出。筛选卡组每轮通过 Shadow 准备；普通卡组按 Scheduler，并在进入前回收被占用的卡片。</string>
     <string name="shadow_intent_meditation_title">meditation</string>
     <string name="shadow_intent_meditation_body">先通过 Shadow 准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。准备后没有卡片的卡组会跳过。</string>
     <string name="shadow_filtered_conflicts_title">有卡组占用了本轮的卡片</string>
@@ -84,4 +84,5 @@ Computer Common
     <string name="shadow_shortcut_requested">已请求添加快捷方式。</string>
     <string name="shadow_intent_morning_title">morning</string>
     <string name="shadow_intent_morning_body">依次复习 Everyday 两张、everyday（乱序）两张、佛法everyday 一张、生死两张，最后完整复习 🎉生活相关::早起routine。每次切换卡组前都会通过 Shadow 准备。</string>
+    <string name="shadow_intent_deck_missing_named">找不到卡组“%1$s”。</string>
 </resources>
