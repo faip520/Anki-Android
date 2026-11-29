@@ -89,18 +89,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private fun handleSequence(intent: Intent?) {
         val requestedSequence = intent?.getStringExtra(EXTRA_SEQUENCE)
         if (intent?.action != ACTION_RUN_SEQUENCE ||
-            (
-                requestedSequence != SEQUENCE_LEAVE_EVERY_THEN_DAILY &&
-                    requestedSequence != SEQUENCE_MIXED_DECKS_CYCLE &&
-                    requestedSequence != SEQUENCE_ARRIVE_HOME &&
-                    requestedSequence != SEQUENCE_BEDTIME &&
-                    requestedSequence != SEQUENCE_BOARD_COMMON_SENSE &&
-                    requestedSequence != SEQUENCE_ALIGHT_COMPOSITION &&
-                    requestedSequence != SEQUENCE_LUNCH_MALIN &&
-                    requestedSequence != SEQUENCE_DINNER_COMPUTER_COMMON &&
-                    requestedSequence != SEQUENCE_MEDITATION &&
-                    requestedSequence != SEQUENCE_MORNING
-            )
+            requestedSequence !in ShadowSequenceCatalog.KNOWN_SEQUENCES
         ) {
             fail(R.string.shadow_intent_unknown)
             return
@@ -164,7 +153,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startLeaveEveryBatch() {
         val every = everyDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        leaveEveryRemaining = 3
+        leaveEveryRemaining = ShadowSequenceCatalog.LEAVE_EVERY_BATCH
         leaveEveryEmpty = false
         if (!ShadowRoundUi.prepareFilteredDeckForReview(this, every)) {
             leaveEveryEmpty = true
@@ -348,10 +337,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun runDinnerCycle() {
         val decks =
-            listOf(
-                COMPUTER_COMMON_DECK_NAME,
-                HOT100_DECK_NAME,
-            ).map { name -> resolveDeck(name) ?: return failNamed(name) }
+            ShadowSequenceCatalog.DINNER_DECKS.map { name -> resolveDeck(name) ?: return failNamed(name) }
         dinnerDeckIds = decks
         startDinnerTurn(0)
     }
@@ -799,43 +785,36 @@ class ShadowIntentActivity : AnkiActivity() {
     companion object {
         const val ACTION_RUN_SEQUENCE = "com.ichi2.anki.shadow.action.RUN_SEQUENCE"
         const val EXTRA_SEQUENCE = "sequence"
-        const val SEQUENCE_LEAVE_EVERY_THEN_DAILY = "leave_every_then_daily"
-        const val SEQUENCE_MIXED_DECKS_CYCLE = "mixed_decks_cycle"
-        const val SEQUENCE_ARRIVE_HOME = "arrive_home"
-        const val SEQUENCE_BEDTIME = "bedtime"
-        const val SEQUENCE_BOARD_COMMON_SENSE = "board_common_sense"
-        const val SEQUENCE_ALIGHT_COMPOSITION = "alight_composition"
-        const val SEQUENCE_LUNCH_MALIN = "lunch_malin"
-        const val SEQUENCE_DINNER_COMPUTER_COMMON = "dinner_computer_common"
-        const val SEQUENCE_MEDITATION = "meditation"
-        const val SEQUENCE_MORNING = "morning"
+        const val SEQUENCE_LEAVE_EVERY_THEN_DAILY = ShadowSequenceCatalog.LEAVE_EVERY_THEN_DAILY
+        const val SEQUENCE_MIXED_DECKS_CYCLE = ShadowSequenceCatalog.MIXED_DECKS_CYCLE
+        const val SEQUENCE_ARRIVE_HOME = ShadowSequenceCatalog.ARRIVE_HOME
+        const val SEQUENCE_BEDTIME = ShadowSequenceCatalog.BEDTIME
+        const val SEQUENCE_BOARD_COMMON_SENSE = ShadowSequenceCatalog.BOARD_COMMON_SENSE
+        const val SEQUENCE_ALIGHT_COMPOSITION = ShadowSequenceCatalog.ALIGHT_COMPOSITION
+        const val SEQUENCE_LUNCH_MALIN = ShadowSequenceCatalog.LUNCH_MALIN
+        const val SEQUENCE_DINNER_COMPUTER_COMMON = ShadowSequenceCatalog.DINNER_COMPUTER_COMMON
+        const val SEQUENCE_MEDITATION = ShadowSequenceCatalog.MEDITATION
+        const val SEQUENCE_MORNING = ShadowSequenceCatalog.MORNING
 
         // Exact names, including the parent deck and emoji.
-        const val EVERY_DECK_NAME = "🎉生活相关::离开每次"
-        const val DAILY_DECK_NAME = "🎉生活相关::离开每日"
-        const val FAMILY_EVERYDAY_NAME = "🎉生活相关::家人everyday"
-        const val FAMILY_DECK_NAME = "🎉生活相关::家人"
-        const val BEDTIME_DECK_NAME = "🎉生活相关::睡前"
-        const val HEART_SUTRA_DECK_NAME = "💗佛法::心经"
-        const val COMMON_SENSE_DECK_NAME = "Common Sense"
-        const val COMPOSITION_DECK_NAME = "💗摄影::构图"
-        const val MALIN_DECK_NAME = "💗佛法::马林思维"
-        const val COMPUTER_COMMON_DECK_NAME = "Computer Common"
-        const val HOT100_DECK_NAME = "算法Hot100"
-        const val MEDITATION_CORE_DECK_NAME = "💗佛法::入定核心"
-        const val MEDITATION_DECK_NAME = "💗佛法::入定"
-        const val LUNCH_PARENT_DECK_NAME = "💗佛法"
-        const val MORNING_ROUTINE_DECK_NAME = "🎉生活相关::早起routine"
+        const val EVERY_DECK_NAME = ShadowSequenceCatalog.EVERY_DECK_NAME
+        const val DAILY_DECK_NAME = ShadowSequenceCatalog.DAILY_DECK_NAME
+        const val FAMILY_EVERYDAY_NAME = ShadowSequenceCatalog.FAMILY_EVERYDAY_NAME
+        const val FAMILY_DECK_NAME = ShadowSequenceCatalog.FAMILY_DECK_NAME
+        const val BEDTIME_DECK_NAME = ShadowSequenceCatalog.BEDTIME_DECK_NAME
+        const val HEART_SUTRA_DECK_NAME = ShadowSequenceCatalog.HEART_SUTRA_DECK_NAME
+        const val COMMON_SENSE_DECK_NAME = ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME
+        const val COMPOSITION_DECK_NAME = ShadowSequenceCatalog.COMPOSITION_DECK_NAME
+        const val MALIN_DECK_NAME = ShadowSequenceCatalog.MALIN_DECK_NAME
+        const val COMPUTER_COMMON_DECK_NAME = ShadowSequenceCatalog.COMPUTER_COMMON_DECK_NAME
+        const val HOT100_DECK_NAME = ShadowSequenceCatalog.HOT100_DECK_NAME
+        const val MEDITATION_CORE_DECK_NAME = ShadowSequenceCatalog.MEDITATION_CORE_DECK_NAME
+        const val MEDITATION_DECK_NAME = ShadowSequenceCatalog.MEDITATION_DECK_NAME
+        const val LUNCH_PARENT_DECK_NAME = ShadowSequenceCatalog.LUNCH_PARENT_DECK_NAME
+        const val MORNING_ROUTINE_DECK_NAME = ShadowSequenceCatalog.MORNING_ROUTINE_DECK_NAME
 
-        val MORNING_DECK_NAMES =
-            listOf(
-                "❤️Everyday::Everyday",
-                "❤️Everyday::everyday（乱序）",
-                "❤️Everyday::佛法everyday",
-                "❤️Everyday::生死",
-                MORNING_ROUTINE_DECK_NAME,
-            )
-        val MORNING_CARD_LIMITS = listOf(2, 2, 1, 2, 0)
+        val MORNING_DECK_NAMES = ShadowSequenceCatalog.MORNING_DECKS
+        val MORNING_CARD_LIMITS = ShadowSequenceCatalog.MORNING_CARD_LIMITS
 
         val cycleDeckNames =
             listOf(
