@@ -26,6 +26,7 @@ repositories {
     google()
     mavenCentral()
     maven { url = uri("https://jitpack.io") }
+    maven { url = uri("https://maven.aliyun.com/repository/public") }
 }
 
 keeper {
@@ -130,9 +131,9 @@ android {
         //
         // This ensures the correct ordering between the various types of releases (dev < alpha < beta < release) which is
         // needed for upgrades to be offered correctly.
-        versionCode = 22600168
+        versionCode = 22600169
         // If you change this to a new version, you probably also want to update .gradle/workflows/milestone.yml for the new version...
-        versionName = "2.26.0alpha68"
+        versionName = "2.26.0alpha69"
         testApplicationId = "com.ichi2.anki.tests"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "com.ichi2.testutils.NewCollectionPathTestRunner"
@@ -756,7 +757,7 @@ dependencies {
     implementation(project(":widgets"))
 
     implementation(libs.google.analytics.kt)
-    implementation("com.elvishew:xlog:1.11.1")
+    implementation("com.tencent.mars:mars-xlog:1.2.5")
 
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)

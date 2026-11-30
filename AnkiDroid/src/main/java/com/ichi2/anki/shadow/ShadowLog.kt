@@ -7,16 +7,13 @@ package com.ichi2.anki.shadow
 
 import android.content.Context
 import android.os.Environment
-import com.elvishew.xlog.LogConfiguration
-import com.elvishew.xlog.LogLevel
-import com.elvishew.xlog.XLog
-import com.elvishew.xlog.flattener.ClassicFlattener
-import com.elvishew.xlog.printer.AndroidPrinter
-import com.elvishew.xlog.printer.file.FilePrinter
-import com.elvishew.xlog.printer.file.backup.FileSizeBackupStrategy2
-import com.elvishew.xlog.printer.file.clean.FileLastModifiedCleanStrategy
-import com.elvishew.xlog.printer.file.naming.DateFileNameGenerator
+import com.ichi2.anki.common.time.TimeManager
+import com.tencent.mars.xlog.Log
+import com.tencent.mars.xlog.Xlog
 import java.io.File
+import java.io.FileOutputStream
+import java.io.PrintWriter
+import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,13 +23,14 @@ import java.util.Locale
  *
  * Log files live in the public sdcard/ShadowLogs directory when writable,
  * otherwise in the app-specific external directory. They rotate daily, keep
- * at most 7 days, and rotate at 2 MiB per file.
+ * at most 7 days, and rotate at 2 MiB per file. Mars XLog writes through
+ * mmap, so already-written pages survive a normal process crash.
  */
 object ShadowLog {
     const val TAG = "Shadow"
 
     private const val LOG_DIR = "shadow-logs"
-    private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
+    private const val MAX_AGE_SECONDS = 7L * 24 * 60 * 60
     private const val MAX_FILE_SIZE = 2L * 1024 * 1024
 
     @Volatile
@@ -46,21 +44,22 @@ object ShadowLog {
         synchronized(this) {
             if (initialized) return
             val dir = logDir(context).apply { mkdirs() }
-            val config =
-                LogConfiguration
-                    .Builder()
-                    .logLevel(LogLevel.ALL)
-                    .tag(TAG)
-                    .build()
-            val filePrinter =
-                FilePrinter
-                    .Builder(dir.absolutePath)
-                    .fileNameGenerator(DateFileNameGenerator())
-                    .backupStrategy(FileSizeBackupStrategy2(MAX_FILE_SIZE, 2))
-                    .cleanStrategy(FileLastModifiedCleanStrategy(MAX_AGE_MS))
-                    .flattener(ClassicFlattener())
-                    .build()
-            XLog.init(config, AndroidPrinter(true), filePrinter)
+            val cacheDir = File(context.filesDir, "xlog-cache").apply { mkdirs() }
+            System.loadLibrary("c++_shared")
+            System.loadLibrary("marsxlog")
+            val xlog = Xlog()
+            Log.setLogImp(xlog)
+            Log.setConsoleLogOpen(android.util.Log.isLoggable(TAG, android.util.Log.DEBUG))
+            xlog.appenderOpen(
+                Xlog.LEVEL_DEBUG,
+                Xlog.AppednerModeAsync,
+                cacheDir.absolutePath,
+                dir.absolutePath,
+                "shadow",
+                0,
+            )
+            xlog.setMaxFileSize(0, MAX_FILE_SIZE)
+            xlog.setMaxAliveTime(0, MAX_AGE_SECONDS)
             initialized = true
         }
     }
@@ -69,21 +68,21 @@ object ShadowLog {
         tag: String,
         message: String,
     ) {
-        if (initialized) XLog.tag(tag).d(message)
+        if (initialized) Log.d(tag, message)
     }
 
     fun i(
         tag: String,
         message: String,
     ) {
-        if (initialized) XLog.tag(tag).i(message)
+        if (initialized) Log.i(tag, message)
     }
 
     fun w(
         tag: String,
         message: String,
     ) {
-        if (initialized) XLog.tag(tag).w(message)
+        if (initialized) Log.w(tag, message)
     }
 
     fun e(
@@ -92,7 +91,11 @@ object ShadowLog {
         throwable: Throwable? = null,
     ) {
         if (!initialized) return
-        if (throwable == null) XLog.tag(tag).e(message) else XLog.tag(tag).e(message, throwable)
+        if (throwable == null) {
+            Log.e(tag, message)
+        } else {
+            Log.printErrStackTrace(tag, throwable, "%s", message)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -152,5 +155,44 @@ object ShadowLog {
     ) {
         init(context)
         i("Manual", message)
+        if (initialized) Log.appenderFlushSync(true)
+    }
+
+    fun flush() {
+        if (initialized) Log.appenderFlushSync(true)
+    }
+
+    /**
+     * Best-effort synchronous crash log. This is installed before the existing
+     * filter/ACRA chain so a JVM crash still writes a stack even if XLog's
+     * asynchronous worker has no time to flush.
+     */
+    fun installCrashHandler(context: Context) {
+        val appContext = context.applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        val handler =
+            Thread.UncaughtExceptionHandler { thread, throwable ->
+                runCatching { writeCrashSync(appContext, thread, throwable) }
+                previous?.uncaughtException(thread, throwable)
+            }
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+    }
+
+    private fun writeCrashSync(
+        context: Context,
+        thread: Thread,
+        throwable: Throwable,
+    ) {
+        val dir = logDir(context).apply { mkdirs() }
+        val now = TimeManager.time.intTimeMS()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))
+        val file = File(dir, "crash-$stamp.log")
+        val stack = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
+        FileOutputStream(file, true).use { output ->
+            output.write(
+                "time=${Date(now)}\nthread=${thread.name}\n$stack\n".toByteArray(Charsets.UTF_8),
+            )
+            output.fd.sync()
+        }
     }
 }
