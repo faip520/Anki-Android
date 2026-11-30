@@ -130,6 +130,11 @@ class ShadowIntentActivity : AnkiActivity() {
                         SEQUENCE_LUNCH_MALIN -> runLunchCycle()
                         SEQUENCE_DINNER_COMPUTER_COMMON -> runDinnerCycle()
                         SEQUENCE_MEDITATION -> runMeditation()
+                        SEQUENCE_MORNING -> runMorningCycle()
+                        else -> {
+                            ShadowLog.w(ShadowLog.TAG, "No handler for sequence=$requestedSequence")
+                            fail(R.string.shadow_intent_unknown)
+                        }
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "Shadow sequence failed")

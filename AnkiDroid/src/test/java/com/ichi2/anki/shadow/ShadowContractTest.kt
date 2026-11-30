@@ -90,6 +90,13 @@ class ShadowContractTest {
     }
 
     @Test
+    fun `morning is dispatched and unknown sequences fail loudly`() {
+        val intent = source("shadow/intent/ShadowIntentActivity.kt")
+        assertTrue(intent.contains("SEQUENCE_MORNING -> runMorningCycle()"))
+        assertTrue(intent.contains("No handler for sequence"))
+    }
+
+    @Test
     fun `manager exposes preparation instead of public rebuild internals`() {
         val manager = source("shadow/ShadowRoundManager.kt")
         assertTrue(manager.contains("private suspend fun prepareRebuild"))
