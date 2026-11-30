@@ -105,6 +105,25 @@ class ShadowContractTest {
     }
 
     @Test
+    fun `all one-card phases route no-more-cards to a transition`() {
+        val intent = source("shadow/intent/ShadowIntentActivity.kt")
+        listOf(
+            "board:childNoMore",
+            "board:normalNoMore",
+            "lunch:childNoMore",
+            "lunch:normalNoMore",
+            "dinner:noMore",
+            "morning:noMore",
+            "cycle:noMore",
+            "meditation:coreNoMore",
+            "leave:everyNoMore",
+            "leave:dailyNoMore",
+        ).forEach { marker ->
+            assertTrue("missing no-more transition: $marker", intent.contains(marker))
+        }
+    }
+
+    @Test
     fun `manager exposes preparation instead of public rebuild internals`() {
         val manager = source("shadow/ShadowRoundManager.kt")
         assertTrue(manager.contains("private suspend fun prepareRebuild"))

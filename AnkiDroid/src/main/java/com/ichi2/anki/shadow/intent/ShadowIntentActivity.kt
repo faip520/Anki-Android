@@ -41,6 +41,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private var activeDeckId: DeckId? = null
     private var cycleDeckIds: List<DeckId> = emptyList()
     private var cycleIndex = 0
+    private val cycleUnavailable = mutableSetOf<DeckId>()
     private var bedtimeDeckId: DeckId? = null
     private var heartSutraDeckId: DeckId? = null
     private var boardChildDeckId: DeckId? = null
@@ -53,6 +54,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private var lunchChildEmpty = false
     private var dinnerDeckIds: List<DeckId> = emptyList()
     private var dinnerIndex = 0
+    private val dinnerUnavailable = mutableSetOf<DeckId>()
     private var morningDeckIds: List<DeckId> = emptyList()
     private var morningLimits: List<Int> = emptyList()
     private var morningIndex = 0
@@ -163,12 +165,14 @@ class ShadowIntentActivity : AnkiActivity() {
         lunchChildEmpty = false
         dinnerDeckIds = emptyList()
         dinnerIndex = 0
+        dinnerUnavailable.clear()
         morningDeckIds = emptyList()
         morningLimits = emptyList()
         morningIndex = 0
         morningCardsLeft = 0
         cycleDeckIds = emptyList()
         cycleIndex = 0
+        cycleUnavailable.clear()
     }
 
     private suspend fun runLeaveSequence() {
@@ -365,6 +369,7 @@ class ShadowIntentActivity : AnkiActivity() {
         val decks =
             ShadowSequenceCatalog.DINNER_DECKS.map { name -> resolveDeck(name) ?: return failNamed(name) }
         dinnerDeckIds = decks
+        dinnerUnavailable.clear()
         startDinnerTurn(0)
     }
 
@@ -373,6 +378,7 @@ class ShadowIntentActivity : AnkiActivity() {
         repeat(dinnerDeckIds.size) { offset ->
             val index = (startIndex + offset) % dinnerDeckIds.size
             val deckId = dinnerDeckIds[index]
+            if (deckId in dinnerUnavailable) return@repeat
             val filtered = withCol { decks.isFiltered(deckId) }
             val ready =
                 if (filtered) {
@@ -501,6 +507,7 @@ class ShadowIntentActivity : AnkiActivity() {
                 resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
             }
         cycleDeckIds = decks
+        cycleUnavailable.clear()
         cycleIndex = state.nextDeckIndex().coerceIn(decks.indices)
         startCycleAt(cycleIndex)
     }
@@ -511,6 +518,11 @@ class ShadowIntentActivity : AnkiActivity() {
 
         repeat(cycleDeckIds.size) {
             val deckId = cycleDeckIds[index]
+            if (deckId in cycleUnavailable) {
+                index = (index + 1) % cycleDeckIds.size
+                state.setNextDeckIndex(index)
+                return@repeat
+            }
             val filtered = withCol { decks.isFiltered(deckId) }
             val ready =
                 if (filtered) {
@@ -607,6 +619,12 @@ class ShadowIntentActivity : AnkiActivity() {
         }
 
         if (phase == Phase.BOARD_CHILD) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "board:childNoMore -> normal")
+                boardChildEmpty = true
+                launchCatchingTask { startBoardNormal() }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
@@ -622,6 +640,13 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         if (phase == Phase.BOARD_NORMAL) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "board:normalNoMore childEmpty=$boardChildEmpty")
+                launchCatchingTask {
+                    if (boardChildEmpty) finish() else startBoardChildBatch()
+                }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
@@ -632,8 +657,21 @@ class ShadowIntentActivity : AnkiActivity() {
         }
 
         if (phase == Phase.CYCLE) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "cycle:noMore -> next")
+                activeDeckId?.let { cycleUnavailable.add(it) }
+                if (cycleDeckIds.isEmpty()) {
+                    finish()
+                } else {
+                    val next = (cycleIndex + 1) % cycleDeckIds.size
+                    state.setNextDeckIndex(next)
+                    launchCatchingTask { startCycleAt(next) }
+                }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode == RESULT_OK && answeredCardId != 0L) {
+                cycleUnavailable.clear()
                 val next = (cycleIndex + 1) % cycleDeckIds.size
                 state.setNextDeckIndex(next)
                 launchCatchingTask { startCycleAt(next) }
@@ -645,6 +683,12 @@ class ShadowIntentActivity : AnkiActivity() {
         }
 
         if (phase == Phase.LUNCH_CHILD) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "lunch:childNoMore -> normal")
+                lunchChildEmpty = true
+                launchCatchingTask { startLunchNormal() }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
@@ -660,6 +704,13 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         if (phase == Phase.LUNCH_NORMAL) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "lunch:normalNoMore childEmpty=$lunchChildEmpty")
+                launchCatchingTask {
+                    if (lunchChildEmpty) finish() else startLunchChildBatch()
+                }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
@@ -670,12 +721,24 @@ class ShadowIntentActivity : AnkiActivity() {
         }
 
         if (phase == Phase.DINNER) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "dinner:noMore -> next")
+                activeDeckId?.let { dinnerUnavailable.add(it) }
+                if (dinnerDeckIds.isEmpty()) {
+                    finish()
+                } else {
+                    val next = (dinnerIndex + 1) % dinnerDeckIds.size
+                    launchCatchingTask { startDinnerTurn(next) }
+                }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
                 return
             }
             val next = (dinnerIndex + 1) % dinnerDeckIds.size
+            dinnerUnavailable.clear()
             launchCatchingTask { startDinnerTurn(next) }
             return
         }
@@ -684,6 +747,11 @@ class ShadowIntentActivity : AnkiActivity() {
             val limit = morningLimits.getOrNull(morningIndex) ?: 0
             if (limit == 0) {
                 finish()
+                return
+            }
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "morning:noMore -> next stage index=$morningIndex")
+                launchCatchingTask { startMorningStage(morningIndex + 1) }
                 return
             }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
@@ -703,6 +771,11 @@ class ShadowIntentActivity : AnkiActivity() {
         }
 
         if (phase == Phase.MEDITATION_CORE) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "meditation:coreNoMore -> main")
+                launchCatchingTask { startMeditationMain() }
+                return
+            }
             val deckId = activeDeckId ?: return finish()
             launchCatchingTask {
                 if (manager.hasCards(deckId)) {
@@ -718,6 +791,15 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
 
+        if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+            ShadowLog.i(ShadowLog.TAG, "fullReview:noMore phase=$phase")
+            when (phase) {
+                Phase.FAMILY_EVERYDAY -> launchCatchingTask { startFamily() }
+                Phase.BEDTIME -> launchCatchingTask { startHeartSutra() }
+                else -> finish()
+            }
+            return
+        }
         val deckId = activeDeckId ?: return finish()
         launchCatchingTask {
             if (phase == Phase.FAMILY || phase == Phase.ALIGHT || phase == Phase.DINNER) {
