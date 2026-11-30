@@ -97,6 +97,14 @@ class ShadowContractTest {
     }
 
     @Test
+    fun `leave handles no-more-cards instead of treating it as exit`() {
+        val intent = source("shadow/intent/ShadowIntentActivity.kt")
+        assertTrue(intent.contains("RESULT_NO_MORE_CARDS"))
+        assertTrue(intent.contains("leave:everyNoMore -> daily"))
+        assertTrue(intent.contains("leave:dailyNoMore"))
+    }
+
+    @Test
     fun `manager exposes preparation instead of public rebuild internals`() {
         val manager = source("shadow/ShadowRoundManager.kt")
         assertTrue(manager.contains("private suspend fun prepareRebuild"))

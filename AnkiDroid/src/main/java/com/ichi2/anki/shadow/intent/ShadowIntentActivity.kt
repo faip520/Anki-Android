@@ -8,6 +8,7 @@ package com.ichi2.anki.shadow.intent
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
+import com.ichi2.anki.AbstractFlashcardViewer
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
@@ -564,6 +565,12 @@ class ShadowIntentActivity : AnkiActivity() {
         ShadowLog.i(ShadowLog.TAG, "onReviewFinished phase=$phase result=$resultCode")
         if (phase == Phase.NONE) return
         if (phase == Phase.EVERY) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "leave:everyNoMore -> daily")
+                leaveEveryEmpty = true
+                launchCatchingTask { startLeaveDaily() }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
@@ -579,6 +586,17 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         if (phase == Phase.DAILY) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "leave:dailyNoMore everyEmpty=$leaveEveryEmpty")
+                launchCatchingTask {
+                    if (leaveEveryEmpty) {
+                        finish()
+                    } else {
+                        startLeaveEveryBatch()
+                    }
+                }
+                return
+            }
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
             if (resultCode != RESULT_OK || answeredCardId == 0L) {
                 finish()
