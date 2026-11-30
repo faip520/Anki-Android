@@ -72,6 +72,7 @@ object ShadowRoundUi {
     ): Boolean {
         val manager = ShadowRoundManager(activity)
         val conflicts = manager.reviewConflicts(deckId)
+        ShadowLog.i(ShadowLog.TAG, "prepareFiltered deck=$deckId conflicts=${conflicts.size}")
         val prompt =
             ShadowConflictPrompt { pending ->
                 val details = pending.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
@@ -88,6 +89,7 @@ object ShadowRoundUi {
             }
         ShadowConflictConfirmation(prompt).confirm(conflicts)
         val ready = manager.prepareDeckForReview(deckId, forceFullRebuild = forceFullRebuild).ready
+        ShadowLog.i(ShadowLog.TAG, "prepareFiltered deck=$deckId ready=$ready")
         if (conflicts.isNotEmpty()) {
             showThemedToast(activity, activity.getString(R.string.shadow_filtered_conflicts_cleared), false)
         }

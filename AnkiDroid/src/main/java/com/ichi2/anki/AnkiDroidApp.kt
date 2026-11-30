@@ -71,6 +71,7 @@ import com.ichi2.anki.servicelayer.ThrowableFilterService
 import com.ichi2.anki.services.NotificationService
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.settings.PrefsRepository
+import com.ichi2.anki.shadow.ShadowLog
 import com.ichi2.anki.startup.configureBackendTemporaryDirectory
 import com.ichi2.anki.startup.getDefaultAnkiDroidDirectory
 import com.ichi2.anki.startup.maybeSetDefaultCollectionPath
@@ -207,6 +208,8 @@ open class AnkiDroidApp :
             LogType.PRODUCTION -> Timber.plant(ProductionCrashReportingTree())
         }
         Timber.plant(ReminderLogTree(this))
+        ShadowLog.init(this)
+        ShadowLog.i(ShadowLog.TAG, "AnkiDroid started version=${BuildConfig.VERSION_NAME}")
         SyncDiagnostics.init(this)
         Timber.plant(SyncDiagnostics.FileLogTree())
         Timber.i("Sync diagnostics file: %s", SyncDiagnostics.filePath())

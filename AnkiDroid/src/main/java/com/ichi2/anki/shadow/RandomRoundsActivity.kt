@@ -5,6 +5,9 @@
 
 package com.ichi2.anki.shadow
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
@@ -50,6 +53,8 @@ class RandomRoundsActivity : AnkiActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ShadowLog.init(this)
+        ShadowLog.i(ShadowLog.TAG, "RandomRoundsActivity.onCreate")
         store = ShadowRoundStore(this)
         setTitle(R.string.shadow_rounds_title)
         setContentView(createContentView())
@@ -102,6 +107,11 @@ class RandomRoundsActivity : AnkiActivity() {
                     startActivity(Intent(this@RandomRoundsActivity, ShadowIntentCatalogActivity::class.java))
                 }
             }
+        val logButton =
+            Button(this).apply {
+                text = getString(R.string.shadow_log_button)
+                setOnClickListener { showShadowLog() }
+            }
         listContainer =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -125,9 +135,25 @@ class RandomRoundsActivity : AnkiActivity() {
         root.addView(newButton)
         root.addView(importButton)
         root.addView(intentButton)
+        root.addView(logButton)
         root.addView(listContainer)
         scroll.addView(root)
         return scroll
+    }
+
+    private fun showShadowLog() {
+        ShadowLog.writeMarker(this, "manual log view requested")
+        val path = ShadowLog.logDir(this).absolutePath
+        AlertDialog
+            .Builder(this)
+            .setTitle(R.string.shadow_log_title)
+            .setMessage(ShadowLog.describe(this))
+            .setPositiveButton(R.string.shadow_log_copy) { _, _ ->
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Shadow log path", path))
+                showThemedToast(this, getString(R.string.shadow_log_copied), false)
+            }.setNegativeButton(R.string.shadow_log_close, null)
+            .show()
     }
 
     private fun createNoteShortcut() {

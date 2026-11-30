@@ -15,6 +15,7 @@ import com.ichi2.anki.Reviewer
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.shadow.ShadowLog
 import com.ichi2.anki.shadow.ShadowRoundManager
 import com.ichi2.anki.shadow.ShadowRoundUi
 import com.ichi2.anki.study.StudyAvailability
@@ -65,6 +66,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onCreate")
         if (savedInstanceState != null) return
         synchronized(runningLock) {
             if (running) {
@@ -77,8 +79,24 @@ class ShadowIntentActivity : AnkiActivity() {
         handleSequence(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onStart")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onResume phase=$phase")
+    }
+
+    override fun onStop() {
+        ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onStop phase=$phase")
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onNewIntent")
         setIntent(intent)
         sequenceJob?.cancel()
         sequenceJob = null
@@ -88,9 +106,11 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private fun handleSequence(intent: Intent?) {
         val requestedSequence = intent?.getStringExtra(EXTRA_SEQUENCE)
+        ShadowLog.i(ShadowLog.TAG, "handleSequence action=${intent?.action} sequence=$requestedSequence")
         if (intent?.action != ACTION_RUN_SEQUENCE ||
             requestedSequence !in ShadowSequenceCatalog.KNOWN_SEQUENCES
         ) {
+            ShadowLog.w(ShadowLog.TAG, "Unknown sequence=$requestedSequence")
             fail(R.string.shadow_intent_unknown)
             return
         }
@@ -399,12 +419,14 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runMorningCycle() {
+        ShadowLog.i(ShadowLog.TAG, "morning:start")
         val deckIds =
             MORNING_DECK_NAMES.map { name ->
                 resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
             }
         morningDeckIds = deckIds
         morningLimits = MORNING_CARD_LIMITS
+        ShadowLog.i(ShadowLog.TAG, "morning:decks=${deckIds.size} limits=$morningLimits")
         startMorningStage(0)
     }
 
@@ -415,6 +437,10 @@ class ShadowIntentActivity : AnkiActivity() {
         }
         val deckId = morningDeckIds[startIndex]
         val filtered = withCol { decks.isFiltered(deckId) }
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "morning:stage index=$startIndex deck=$deckId filtered=$filtered limit=${morningLimits[startIndex]}",
+        )
         val ready =
             if (filtered) {
                 ShadowRoundUi.prepareFilteredDeckForReview(this, deckId)
@@ -425,6 +451,7 @@ class ShadowIntentActivity : AnkiActivity() {
                     currentDeckStudyState().availability == StudyAvailability.CardsAvailable
                 }
             }
+        ShadowLog.i(ShadowLog.TAG, "morning:stageReady index=$startIndex ready=$ready")
         if (!ready) {
             startMorningStage(startIndex + 1)
             return
@@ -440,6 +467,7 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun startMorningCard(deckId: DeckId) {
+        ShadowLog.i(ShadowLog.TAG, "morning:nextCard deck=$deckId left=$morningCardsLeft")
         if (morningCardsLeft <= 0) {
             startMorningStage(morningIndex + 1)
             return
@@ -517,6 +545,10 @@ class ShadowIntentActivity : AnkiActivity() {
             } else {
                 Reviewer.getIntent(this)
             }
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "startReview phase=$reviewPhase deck=$deckId oneCard=$oneCard intent=${intent.component}",
+        )
         reviewLauncher.launch(intent)
     }
 
@@ -524,6 +556,7 @@ class ShadowIntentActivity : AnkiActivity() {
         resultCode: Int,
         data: Intent?,
     ) {
+        ShadowLog.i(ShadowLog.TAG, "onReviewFinished phase=$phase result=$resultCode")
         if (phase == Phase.NONE) return
         if (phase == Phase.EVERY) {
             val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
@@ -744,6 +777,7 @@ class ShadowIntentActivity : AnkiActivity() {
             .lowercase(Locale.ROOT)
 
     private fun fail(message: Int) {
+        ShadowLog.e(ShadowLog.TAG, "fail message=$message")
         showThemedToast(this, getString(message), false)
         finish()
     }
@@ -754,6 +788,7 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     override fun onDestroy() {
+        ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onDestroy phase=$phase")
         if (ownsRunning) {
             synchronized(runningLock) {
                 running = false

@@ -205,6 +205,7 @@ class ShadowRoundManager(
     /** Conflicts which must be reclaimed before this filtered deck is reviewed. */
     suspend fun reviewConflicts(deckId: DeckId): List<ShadowConflict> =
         progressMutex.withLock {
+            ShadowLog.i(ShadowLog.TAG, "reviewConflicts deck=$deckId")
             val preset = ensurePreset(deckId) ?: return@withLock emptyList()
             if (preset.remainingCids.isEmpty()) {
                 val current = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
@@ -214,14 +215,17 @@ class ShadowRoundManager(
                 return@withLock emptyList()
             }
             val query = ShadowRoundEngine.cidSearch(preset.remainingCids.toList())
-            withCol {
-                ShadowRoundEngine.findConflicts(
-                    this,
-                    query,
-                    deckId,
-                    includeNormalDecks = true,
-                )
-            }
+            val conflicts =
+                withCol {
+                    ShadowRoundEngine.findConflicts(
+                        this,
+                        query,
+                        deckId,
+                        includeNormalDecks = true,
+                    )
+                }
+            ShadowLog.i(ShadowLog.TAG, "reviewConflicts deck=$deckId count=${conflicts.size}")
+            conflicts
         }
 
     /** A filtered answer happened; update the pending set off the main thread. */
@@ -236,6 +240,7 @@ class ShadowRoundManager(
                 val remaining = ShadowPendingProgress(preset.remainingCids).withoutAnswered(cardId).cids
                 if (remaining != preset.remainingCids) {
                     store.upsert(preset.copy(remainingCids = remaining))
+                    ShadowLog.d(ShadowLog.TAG, "answered deck=$deckId card=$cardId pending=${remaining.size}")
                 }
             }
         }
@@ -251,6 +256,7 @@ class ShadowRoundManager(
         forceFullRebuild: Boolean = false,
     ): ShadowDeckPreparation =
         progressMutex.withLock {
+            ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview deck=$deckId forceFull=$forceFullRebuild")
             val preset = ensurePreset(deckId) ?: return@withLock ShadowDeckPreparation(false, false)
             if (forceFullRebuild) {
                 if (preset.search.isBlank()) return@withLock ShadowDeckPreparation(false, false)
@@ -261,6 +267,7 @@ class ShadowRoundManager(
                 )
                 val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
                 store.upsert(preset.copy(remainingCids = built.toSet()))
+                ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview force built=${built.size}")
                 return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
             }
 
@@ -268,6 +275,7 @@ class ShadowRoundManager(
             if (preset.remainingCids.isEmpty()) {
                 if (actual.isNotEmpty()) {
                     store.upsert(preset.copy(remainingCids = actual.toSet()))
+                    ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview initialized=${actual.size}")
                     return@withLock ShadowDeckPreparation(true, false)
                 }
                 if (preset.search.isBlank()) return@withLock ShadowDeckPreparation(false, false)
@@ -278,6 +286,7 @@ class ShadowRoundManager(
                 )
                 val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
                 store.upsert(preset.copy(remainingCids = built.toSet()))
+                ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview force built=${built.size}")
                 return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
             }
 
@@ -290,6 +299,10 @@ class ShadowRoundManager(
             )
             val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
             store.upsert(preset.copy(remainingCids = built.toSet()))
+            ShadowLog.i(
+                ShadowLog.TAG,
+                "prepareDeckForReview pending=${pending.size} built=${built.size} conflicts=${conflicts.size}",
+            )
             ShadowDeckPreparation(built.isNotEmpty(), false)
         }
 

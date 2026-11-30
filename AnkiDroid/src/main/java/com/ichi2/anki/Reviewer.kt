@@ -135,6 +135,7 @@ import com.ichi2.anki.servicelayer.NoteService.isMarked
 import com.ichi2.anki.servicelayer.NoteService.toggleMark
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.settings.enums.DayTheme
+import com.ichi2.anki.shadow.ShadowLog
 import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.startup.ensureStorageIsReady
 import com.ichi2.anki.ui.internationalization.sentenceCase
@@ -252,6 +253,7 @@ open class Reviewer :
             return
         }
         super.onCreate(savedInstanceState)
+        ShadowLog.i(ShadowLog.TAG, "Reviewer.onCreate")
         if (!ensureStorageIsReady()) {
             return
         }
@@ -277,11 +279,13 @@ open class Reviewer :
     }
 
     override fun onPause() {
+        ShadowLog.i(ShadowLog.TAG, "Reviewer.onPause")
         answerTimer.pause()
         super.onPause()
     }
 
     override fun onResume() {
+        ShadowLog.i(ShadowLog.TAG, "Reviewer.onResume")
         when {
             stopTimerOnAnswer && isDisplayingAnswer -> {}
             else -> launchCatchingTask { answerTimer.resume() }

@@ -167,4 +167,9 @@ Clear the saved progress?</string>
     <string name="shadow_intent_morning_title">morning</string>
     <string name="shadow_intent_morning_body">Reviews two cards from Everyday, two from everyday（乱序）, one from 佛法everyday, two from 生死, then all of 🎉生活相关::早起routine. Each deck switch is prepared through Shadow first.</string>
     <string name="shadow_intent_deck_missing_named">Could not find the deck “%1$s”.</string>
+    <string name="shadow_log_button">Logs</string>
+    <string name="shadow_log_title">Shadow logs</string>
+    <string name="shadow_log_copy">Copy folder path</string>
+    <string name="shadow_log_close">Close</string>
+    <string name="shadow_log_copied">Log folder path copied.</string>
 </resources>
