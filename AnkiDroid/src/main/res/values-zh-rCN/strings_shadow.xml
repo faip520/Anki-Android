@@ -90,4 +90,7 @@ Computer Common
     <string name="shadow_log_copy">复制目录路径</string>
     <string name="shadow_log_close">关闭</string>
     <string name="shadow_log_copied">日志目录路径已复制。</string>
+    <string name="shadow_log_share">分享最新日志</string>
+    <string name="shadow_log_share_subject">Shadow 日志：%1$s</string>
+    <string name="shadow_log_empty">还没有日志文件。</string>
 </resources>

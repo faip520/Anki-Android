@@ -172,4 +172,7 @@ Clear the saved progress?</string>
     <string name="shadow_log_copy">Copy folder path</string>
     <string name="shadow_log_close">Close</string>
     <string name="shadow_log_copied">Log folder path copied.</string>
+    <string name="shadow_log_share">Share latest log</string>
+    <string name="shadow_log_share_subject">Shadow log: %1$s</string>
+    <string name="shadow_log_empty">No log file yet.</string>
 </resources>

@@ -6,6 +6,7 @@
 package com.ichi2.anki.shadow
 
 import android.content.Context
+import android.os.Environment
 import com.elvishew.xlog.LogConfiguration
 import com.elvishew.xlog.LogLevel
 import com.elvishew.xlog.XLog
@@ -23,9 +24,9 @@ import java.util.Locale
 /**
  * Shadow-specific file logging.
  *
- * Log files live in filesDir/shadow-logs, rotate daily, keep at most 7 days,
- * and rotate at 2 MiB per file. XLog's cleaner runs when the file printer is
- * initialized.
+ * Log files live in the public sdcard/ShadowLogs directory when writable,
+ * otherwise in the app-specific external directory. They rotate daily, keep
+ * at most 7 days, and rotate at 2 MiB per file.
  */
 object ShadowLog {
     const val TAG = "Shadow"
@@ -36,6 +37,9 @@ object ShadowLog {
 
     @Volatile
     private var initialized = false
+
+    @Volatile
+    private var resolvedDir: File? = null
 
     fun init(context: Context) {
         if (initialized) return
@@ -91,7 +95,31 @@ object ShadowLog {
         if (throwable == null) XLog.tag(tag).e(message) else XLog.tag(tag).e(message, throwable)
     }
 
-    fun logDir(context: Context): File = File(context.filesDir, LOG_DIR)
+    @Suppress("DEPRECATION")
+    fun logDir(context: Context): File {
+        resolvedDir?.let { return it }
+        val public = File(Environment.getExternalStorageDirectory(), "ShadowLogs")
+        val external = context.getExternalFilesDir(null)?.let { File(it, "ShadowLogs") }
+        val dir =
+            when {
+                canWrite(public) -> public
+                external != null && canWrite(external) -> external
+                else -> File(context.filesDir, LOG_DIR).apply { mkdirs() }
+            }
+        resolvedDir = dir
+        return dir
+    }
+
+    private fun canWrite(dir: File): Boolean {
+        if (!dir.exists() && !dir.mkdirs()) return false
+        return dir.isDirectory && dir.canWrite()
+    }
+
+    fun latestFile(context: Context): File? =
+        logDir(context)
+            .walkTopDown()
+            .filter { it.isFile }
+            .maxByOrNull { it.lastModified() }
 
     fun describe(context: Context): String {
         val dir = logDir(context)

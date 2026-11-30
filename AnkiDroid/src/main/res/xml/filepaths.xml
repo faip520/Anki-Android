@@ -2,6 +2,8 @@
 <paths>
     <external-cache-path path="export/" name="export-directory" />
     <cache-path path="/" name="cache-directory" />
+    <files-path name="shadow-logs" path="shadow-logs" />
+    <external-path name="shadow-logs-public" path="ShadowLogs" />
     <external-path path="." name="photos" />
     <external-files-path name="shared_decks" path="shared_decks" />
     <external-cache-path name="temp-photos" path="temp-photos" />

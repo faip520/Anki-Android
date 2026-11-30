@@ -20,6 +20,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.app.ShareCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -148,12 +150,33 @@ class RandomRoundsActivity : AnkiActivity() {
             .Builder(this)
             .setTitle(R.string.shadow_log_title)
             .setMessage(ShadowLog.describe(this))
-            .setPositiveButton(R.string.shadow_log_copy) { _, _ ->
+            .setPositiveButton(R.string.shadow_log_share) { _, _ -> shareLatestLog() }
+            .setNeutralButton(R.string.shadow_log_copy) { _, _ ->
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Shadow log path", path))
                 showThemedToast(this, getString(R.string.shadow_log_copied), false)
             }.setNegativeButton(R.string.shadow_log_close, null)
             .show()
+    }
+
+    private fun shareLatestLog() {
+        val file = ShadowLog.latestFile(this)
+        if (file == null) {
+            showThemedToast(this, getString(R.string.shadow_log_empty), false)
+            return
+        }
+        val uri =
+            FileProvider.getUriForFile(
+                this,
+                "$packageName.apkgfileprovider",
+                file,
+            )
+        ShareCompat
+            .IntentBuilder(this)
+            .setType("text/plain")
+            .setStream(uri)
+            .setSubject(getString(R.string.shadow_log_share_subject, file.name))
+            .startChooser()
     }
 
     private fun createNoteShortcut() {
