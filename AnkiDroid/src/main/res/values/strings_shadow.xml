@@ -198,4 +198,6 @@ Clear the saved progress?</string>
     <string name="shadow_intent_editor_invalid_steps">Add a title and at least one deck.</string>
     <string name="shadow_intent_editor_interleaved_all">Interleaved mode cannot use “All”; use a card count.</string>
     <string name="shadow_intent_editor_no_decks">No decks are available.</string>
+    <string name="shadow_intent_editor_auto_child_resolved">Auto: first child of %1$s → %2$s</string>
+    <string name="shadow_intent_editor_auto_filtered_resolved">Auto: first filtered child of %1$s → %2$s</string>
 </resources>

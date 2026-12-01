@@ -54,6 +54,39 @@ class ShadowIntentConfigTest {
     }
 
     @Test
+    fun `dynamic deck references are preserved`() {
+        val board = specs.first { it.sequence == ShadowSequenceCatalog.BOARD_COMMON_SENSE }
+        val lunch = specs.first { it.sequence == ShadowSequenceCatalog.LUNCH_MALIN }
+        assertEquals(
+            ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME,
+            board.steps
+                .first()
+                .deckRef
+                .removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
+        )
+        assertEquals(
+            ShadowSequenceCatalog.LUNCH_PARENT_DECK_NAME,
+            lunch.steps
+                .first()
+                .deckRef
+                .removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
+        )
+        assertTrue(
+            board.steps
+                .first()
+                .deckRef
+                .startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
+        )
+        assertTrue(
+            lunch.steps
+                .first()
+                .deckRef
+                .startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
+        )
+        assertTrue(ShadowIntentDefaults.FIRST_CHILD_PREFIX.isNotBlank())
+    }
+
+    @Test
     fun `uneven interleaving is representable`() {
         val spec = specs.first { it.sequence == ShadowSequenceCatalog.MIXED_DECKS_CYCLE }
         assertEquals(ShadowSequenceCatalog.MIXED_DECKS, spec.steps.map { it.deckRef })

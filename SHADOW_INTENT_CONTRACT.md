@@ -97,6 +97,10 @@
 - `repeat`：只跑一轮，或循环到所有卡组都不可用
 - `mode`：`SEQUENTIAL` 顺序，`INTERLEAVED` 交叉
 - `steps`：卡组引用 + 每轮张数；`0` 表示整组复习一次
+- 动态卡组引用：
+  - `@first_child:父卡组`：父卡组下第一个直接子卡组
+  - `@first_filtered_child:父卡组`：父卡组下第一个直接筛选子卡组
+  - 编辑页选择动态项时会显示当前解析到的实际卡组
 
 `ShadowIntentDefaults` 保存现有 10 个意图的默认配置，`ShadowIntentStore` 保存用户编排。
 `ShadowIntentActivity` 统一用 `startConfiguredSequence` 执行所有配置，不再按 sequence 写死分支。

@@ -8,10 +8,19 @@ package com.ichi2.anki.shadow
 import androidx.fragment.app.FragmentActivity
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.shadow.intent.ShadowIntentDefaults
+import com.ichi2.anki.shadow.intent.resolveStepDeck
 import com.ichi2.anki.study.StudyAvailability
 import com.ichi2.anki.study.currentDeckStudyState
 import java.text.Normalizer
 import java.util.Locale
+
+data class ShadowDeckChoice(
+    val ref: String,
+    val parentName: String?,
+    val filteredOnly: Boolean,
+    val resolvedName: String?,
+)
 
 /**
  * Shadow-only facade used by external intent sequences.
@@ -51,8 +60,11 @@ class ShadowSequenceUi(
             if (!decks.isFiltered(deck.id)) null else deck.id
         }
 
-    /** First filtered direct child of [parentName]. */
-    suspend fun resolveFirstFilteredChild(parentName: String): DeckId? =
+    /** First direct child of [parentName], optionally restricted to filtered decks. */
+    suspend fun resolveFirstChild(
+        parentName: String,
+        filteredOnly: Boolean,
+    ): DeckId? =
         withCol {
             val parent = decks.byName(parentName) ?: return@withCol null
             val prefix = "$parentName::"
@@ -62,8 +74,61 @@ class ShadowSequenceUi(
                     id != parent.id &&
                         name.startsWith(prefix) &&
                         !name.removePrefix(prefix).contains("::") &&
-                        decks.isFiltered(id)
+                        (!filteredOnly || decks.isFiltered(id))
                 }?.second
+        }
+
+    suspend fun resolveFirstFilteredChild(parentName: String): DeckId? = resolveFirstChild(parentName, filteredOnly = true)
+
+    suspend fun resolveStepDeckName(deckRef: String): String? {
+        val id = resolveStepDeck(deckRef) ?: return null
+        return withCol { decks.get(id)?.name }
+    }
+
+    /**
+     * Deck picker entries: every actual deck plus dynamic first-child references.
+     * Dynamic entries include the deck currently matched, for display in the editor.
+     */
+    suspend fun deckChoices(): List<ShadowDeckChoice> =
+        withCol {
+            val entries =
+                decks
+                    .allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
+                    .map { entry -> Triple(entry.name, entry.id, decks.isFiltered(entry.id)) }
+            val choices = mutableListOf<ShadowDeckChoice>()
+            entries.forEach { (name, _, _) ->
+                choices += ShadowDeckChoice(name, null, false, name)
+            }
+            entries.forEach { (parentName, parentId, _) ->
+                val prefix = "$parentName::"
+                val children =
+                    decks
+                        .deckAndChildNameIds(parentId)
+                        .filter { (name, id) ->
+                            id != parentId &&
+                                name.startsWith(prefix) &&
+                                !name.removePrefix(prefix).contains("::")
+                        }
+                children.firstOrNull()?.let { (name, _) ->
+                    choices +=
+                        ShadowDeckChoice(
+                            ref = "${ShadowIntentDefaults.FIRST_CHILD_PREFIX}$parentName",
+                            parentName = parentName,
+                            filteredOnly = false,
+                            resolvedName = name,
+                        )
+                }
+                children.firstOrNull { (_, id) -> decks.isFiltered(id) }?.let { (name, _) ->
+                    choices +=
+                        ShadowDeckChoice(
+                            ref = "${ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX}$parentName",
+                            parentName = parentName,
+                            filteredOnly = true,
+                            resolvedName = name,
+                        )
+                }
+            }
+            choices
         }
 
     /** Prepare a deck once for this intent run, including conflict reclamation. */

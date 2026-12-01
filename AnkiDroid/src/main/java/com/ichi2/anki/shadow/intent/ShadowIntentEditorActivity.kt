@@ -19,20 +19,23 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.ichi2.anki.AnkiActivity
-import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
+import com.ichi2.anki.shadow.ShadowDeckChoice
+import com.ichi2.anki.shadow.ShadowSequenceUi
 
 /** Local editor for dynamic Shadow intent specifications. */
 class ShadowIntentEditorActivity : AnkiActivity() {
     private lateinit var store: ShadowIntentStore
+    private lateinit var sequenceUi: ShadowSequenceUi
     private lateinit var listContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ShadowIntentStore(this)
+        sequenceUi = ShadowSequenceUi(this)
         setTitle(R.string.shadow_intent_editor_button)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         setContentView(createContentView())
@@ -295,13 +298,18 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         )
 
     private fun deckLabel(ref: String): String =
-        if (ref.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)) {
-            getString(
-                R.string.shadow_intent_editor_auto_child,
-                ref.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
-            )
-        } else {
-            ref
+        when {
+            ref.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX) ->
+                getString(
+                    R.string.shadow_intent_editor_auto_child,
+                    ref.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
+                )
+            ref.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) ->
+                getString(
+                    R.string.shadow_intent_editor_auto_child,
+                    ref.removePrefix(ShadowIntentDefaults.FIRST_CHILD_PREFIX),
+                )
+            else -> ref
         }
 
     private fun stepsSummary(steps: List<ShadowIntentStep>): String =
@@ -325,9 +333,10 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             Button(context).apply {
                 text = if (deckRef.isBlank()) getString(R.string.shadow_intent_editor_pick_deck) else deckLabel(deckRef)
                 setOnClickListener {
-                    pickDeck { name ->
-                        deckRef = name
-                        text = name
+                    pickDeck { choice ->
+                        deckRef = choice.ref
+                        text = choice.resolvedName ?: choice.ref
+                        refreshDynamicLabel()
                     }
                 }
             }
@@ -340,6 +349,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             }
 
         init {
+            refreshDynamicLabel()
             view.addView(deckButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             view.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
             view.addView(
@@ -353,26 +363,60 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             )
         }
 
+        private fun refreshDynamicLabel() {
+            if (!deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) &&
+                !deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
+            ) {
+                return
+            }
+            launchCatchingTask {
+                val resolved = sequenceUi.resolveStepDeckName(deckRef) ?: return@launchCatchingTask
+                val parent =
+                    deckRef.substringAfter(':')
+                val filtered = deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
+                deckButton.text =
+                    getString(
+                        if (filtered) {
+                            R.string.shadow_intent_editor_auto_filtered_resolved
+                        } else {
+                            R.string.shadow_intent_editor_auto_child_resolved
+                        },
+                        parent,
+                        resolved,
+                    )
+            }
+        }
+
         fun count(): Int = count.text.toString().toIntOrNull() ?: 1
     }
 
-    private fun pickDeck(onPick: (String) -> Unit) {
+    private fun pickDeck(onPick: (ShadowDeckChoice) -> Unit) {
         launchCatchingTask {
-            val choices =
-                withCol {
-                    decks
-                        .allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
-                        .map { entry -> entry.name to decks.isFiltered(entry.id) }
-                }
+            val choices = sequenceUi.deckChoices()
             if (choices.isEmpty()) {
                 toast(R.string.shadow_intent_editor_no_decks)
                 return@launchCatchingTask
             }
-            val labels = choices.map { (name, filtered) -> if (filtered) "$name  [筛选]" else name }
+            val labels =
+                choices.map { choice ->
+                    if (choice.parentName == null) {
+                        choice.resolvedName ?: choice.ref
+                    } else {
+                        getString(
+                            if (choice.filteredOnly) {
+                                R.string.shadow_intent_editor_auto_filtered_resolved
+                            } else {
+                                R.string.shadow_intent_editor_auto_child_resolved
+                            },
+                            choice.parentName,
+                            choice.resolvedName ?: "-",
+                        )
+                    }
+                }
             AlertDialog
                 .Builder(this@ShadowIntentEditorActivity)
                 .setTitle(R.string.shadow_intent_editor_pick_deck)
-                .setItems(labels.toTypedArray()) { _, which -> onPick(choices[which].first) }
+                .setItems(labels.toTypedArray()) { _, which -> onPick(choices[which]) }
                 .setNegativeButton(R.string.shadow_cancel, null)
                 .show()
         }

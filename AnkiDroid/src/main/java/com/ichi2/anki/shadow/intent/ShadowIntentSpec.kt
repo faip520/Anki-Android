@@ -34,6 +34,7 @@ data class ShadowIntentSpec(
 )
 
 object ShadowIntentDefaults {
+    const val FIRST_CHILD_PREFIX = "@first_child:"
     const val FIRST_FILTERED_CHILD_PREFIX = "@first_filtered_child:"
 
     fun specs(): List<ShadowIntentSpec> =
@@ -182,8 +183,10 @@ class ShadowIntentStore(
 }
 
 suspend fun ShadowSequenceUi.resolveStepDeck(deckRef: String): Long? =
-    if (deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)) {
-        resolveFirstFilteredChild(deckRef.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX))
-    } else {
-        resolveDeck(deckRef)
+    when {
+        deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX) ->
+            resolveFirstFilteredChild(deckRef.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX))
+        deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) ->
+            resolveFirstChild(deckRef.removePrefix(ShadowIntentDefaults.FIRST_CHILD_PREFIX), filteredOnly = false)
+        else -> resolveDeck(deckRef)
     }
