@@ -56,6 +56,8 @@ object ShadowSequenceCatalog {
 
     const val LEAVE_EVERY_BATCH = 3
     const val LEAVE_DAILY_BATCH = 1
+    const val ARRIVE_EVERY_BATCH = 3
+    const val ARRIVE_FAMILY_BATCH = 1
 
     val ARRIVE_DECKS = listOf(FAMILY_EVERYDAY_NAME, FAMILY_DECK_NAME)
     val BEDTIME_DECKS = listOf(BEDTIME_DECK_NAME, HEART_SUTRA_DECK_NAME)

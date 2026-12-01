@@ -8,7 +8,7 @@
     <string name="shadow_intent_catalog_action">Action</string>
     <string name="shadow_intent_catalog_extra">Extra</string>
     <string name="shadow_intent_catalog_behavior">行为</string>
-    <string name="shadow_intent_catalog_behavior_body">每个序列在切换卡组前都会通过 Shadow 准备。筛选卡组使用实时保存的进度；冲突只确认一次并收回卡片。某个卡组暂时没有可复习卡时会转到下一阶段，而不是直接结束整个序列。</string>
+    <string name="shadow_intent_catalog_behavior_body">每个序列在本次进入时，对每个卡组最多准备一次。首次准备会收回被其他卡组占用的卡片并接着保存的进度；之后循环不再重建。本次运行中某个卡组没有可复习卡时，后续跳过该卡组；下次重新进入意图时再重建并接着复习。某个卡组没卡只会转到下一阶段，不会单独结束整个序列。</string>
     <string name="shadow_intent_catalog_decks">固定卡组名（离开序列）</string>
     <string name="shadow_intent_catalog_decks_body">🎉生活相关::离开每次
 🎉生活相关::离开每日</string>
@@ -31,24 +31,19 @@
 AI::Agent开发
 Computer Common
 
-每个筛选卡组复习前都会通过 Shadow 按现有进度准备；普通卡组按 Scheduler，并先收回被占用的卡片。某个卡组当前没有可复习卡时，本轮先跳过；全部卡组都不可用时结束。当前卡组索引跨天保留。</string>
+每个卡组在本次进入时最多准备一次；循环过程中不再重建。筛选卡组在首次准备时使用已保存的进度。某个卡组本次没有可复习卡时，后续跳过。当前卡组索引跨天保留。</string>
     <string name="shadow_intent_arrive_home_title">arrive_home</string>
-    <string name="shadow_intent_arrive_home_body">按顺序复习家人卡组：
-
-🎉生活相关::家人everyday
-🎉生活相关::家人
-
-家人everyday 先通过 Shadow 完整复习；家人按普通 Scheduler 复习。不再包含离开每次和离开每日。如果家人everyday 为空，直接进入家人。</string>
+    <string name="shadow_intent_arrive_home_body">循环复习 🎉生活相关::家人everyday 3 张，再复习 🎉生活相关::家人 1 张。两个卡组在本次进入时最多各准备一次；某一边没有可复习卡时，本次后续跳过该卡组。下次重新进入意图时会重建并接着保存的进度。不再包含离开每次和离开每日。</string>
     <string name="shadow_intent_bedtime_title">bedtime</string>
     <string name="shadow_intent_bedtime_body">按顺序准备并复习以下筛选卡组的全部卡片：
 
 🎉生活相关::睡前
 💗佛法::心经
 
-两个卡组都使用已保存的进度，并通过 Shadow 准备。某个卡组没有可复习卡时跳过；心经结束后整个序列结束。</string>
+每个卡组在本次进入时最多准备一次，运行中不再重建。某个卡组没有可复习卡时跳过；心经结束后整个序列结束。</string>
     <string name="shadow_progress_preserved">已保留当前进度，无需重建。</string>
     <string name="shadow_intent_board_title">board_common_sense</string>
-    <string name="shadow_intent_board_body">先连续复习 Common Sense 下第一个筛选子卡组的 3 张卡，再复习普通 Common Sense 的 1 张卡，如此循环。每次切换都通过 Shadow 准备；普通卡组进入前先收回被占用的卡。某一边没有可复习卡时转到另一边；两边都不可用时结束。</string>
+    <string name="shadow_intent_board_body">先连续复习 Common Sense 下第一个筛选子卡组的 3 张卡，再复习普通 Common Sense 的 1 张卡。每个卡组在本次进入时最多准备一次，循环中不再重建。某一边没有可复习卡时，本次后续跳过该卡组，另一边继续；两边都不可用时结束。</string>
     <string name="shadow_intent_alight_title">alight_composition</string>
     <string name="shadow_intent_alight_body">先按现有进度通过 Shadow 准备筛选卡组 💗摄影::构图，再完整复习其中的卡片。如果卡组已空，则按原始筛选条件开始新一轮。</string>
     <string name="shadow_normal_conflicts_title">有筛选卡组占用了本卡组的卡片</string>
@@ -65,11 +60,11 @@ Computer Common
 要清除已保存的进度吗？</string>
     <string name="shadow_clear_progress_confirm">清除已保存进度</string>
     <string name="shadow_intent_lunch_title">lunch_malin</string>
-    <string name="shadow_intent_lunch_body">先连续复习 💗佛法 下第一个筛选子卡组的 3 张卡，再复习 💗佛法::马林思维 的 1 张卡，如此循环。每次切换都通过 Shadow 准备；马林思维按普通 Scheduler 复习。某一边没有可复习卡时转到另一边；两边都不可用时结束。</string>
+    <string name="shadow_intent_lunch_body">先连续复习 💗佛法 下第一个筛选子卡组的 3 张卡，再复习 💗佛法::马林思维 的 1 张卡。每个卡组在本次进入时最多准备一次，循环中不再重建。某一边没有可复习卡时，本次后续跳过该卡组，另一边继续；两边都不可用时结束。</string>
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
-    <string name="shadow_intent_dinner_body">Computer Common 与 算法Hot100 交替复习，每轮各一张。筛选卡组每轮通过 Shadow 准备；普通卡组按 Scheduler，并在进入前收回被占用的卡片。某一边不可用时转到另一边；两边都不可用时结束。</string>
+    <string name="shadow_intent_dinner_body">Computer Common 与 算法Hot100 交替复习，每轮各一张。每个卡组在本次进入时最多准备一次，循环中不再重建。某一边没有可复习卡时，本次后续跳过该卡组，另一边继续；两边都不可用时结束。</string>
     <string name="shadow_intent_meditation_title">meditation</string>
-    <string name="shadow_intent_meditation_body">先通过 Shadow 完整准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。某个卡组没有可复习卡时跳过；入定结束后整个序列结束。</string>
+    <string name="shadow_intent_meditation_body">先完整准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。每个卡组在本次进入时最多准备一次，运行中不再重建。某个卡组没有可复习卡时跳过；入定结束后整个序列结束。</string>
     <string name="shadow_filtered_conflicts_title">有卡组占用了本轮的卡片</string>
     <string name="shadow_filtered_conflicts_message">以下筛选卡组占用了当前轮次的卡片：
 
@@ -85,7 +80,7 @@ Computer Common
     <string name="shadow_shortcut_unavailable">当前桌面不支持添加快捷方式。</string>
     <string name="shadow_shortcut_requested">已请求添加快捷方式。</string>
     <string name="shadow_intent_morning_title">morning</string>
-    <string name="shadow_intent_morning_body">依次复习 ❤️Everyday::Everyday 两张、❤️Everyday::everyday（乱序）两张、❤️Everyday::佛法everyday 一张、❤️Everyday::生死两张，最后完整复习 🎉生活相关::早起routine。每个阶段都通过 Shadow 准备；某个阶段没有可复习卡时跳过。</string>
+    <string name="shadow_intent_morning_body">依次复习 ❤️Everyday::Everyday 两张、❤️Everyday::everyday（乱序）两张、❤️Everyday::佛法everyday 一张、❤️Everyday::生死两张，最后完整复习 🎉生活相关::早起routine。每个卡组在本次进入时最多准备一次，运行中不再重建。某个阶段没有可复习卡时跳过。</string>
     <string name="shadow_intent_deck_missing_named">找不到卡组“%1$s”。</string>
     <string name="shadow_log_button">刷新日志</string>
     <string name="shadow_log_title">Shadow 日志</string>

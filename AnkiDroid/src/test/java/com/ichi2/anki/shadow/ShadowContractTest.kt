@@ -85,8 +85,8 @@ class ShadowContractTest {
         ).forEach { forbidden ->
             assertFalse("intent must not contain $forbidden", intent.contains(forbidden))
         }
-        assertTrue(intent.contains("prepareFilteredDeckForReview"))
-        assertTrue(intent.contains("hasCards"))
+        assertTrue(intent.contains("sequenceUi.prepare"))
+        assertTrue(intent.contains("sequenceUi.hasCards"))
     }
 
     @Test
@@ -121,6 +121,16 @@ class ShadowContractTest {
         ).forEach { marker ->
             assertTrue("missing no-more transition: $marker", intent.contains(marker))
         }
+    }
+
+    @Test
+    fun `intent only uses the shadow facade`() {
+        val intent = source("shadow/intent/ShadowIntentActivity.kt")
+        listOf("withCol", "ShadowRoundUi", "StudyAvailability", "currentDeckStudyState").forEach { forbidden ->
+            assertFalse("intent must not contain $forbidden", intent.contains(forbidden))
+        }
+        assertTrue(intent.contains("sequenceUi.prepare"))
+        assertTrue(intent.contains("sequenceUi.isUsable"))
     }
 
     @Test

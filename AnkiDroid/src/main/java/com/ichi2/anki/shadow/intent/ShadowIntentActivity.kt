@@ -11,21 +11,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import com.ichi2.anki.AbstractFlashcardViewer
 import com.ichi2.anki.AnkiActivity
-import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
 import com.ichi2.anki.Reviewer
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.shadow.ShadowLog
-import com.ichi2.anki.shadow.ShadowRoundManager
-import com.ichi2.anki.shadow.ShadowRoundUi
-import com.ichi2.anki.study.StudyAvailability
-import com.ichi2.anki.study.currentDeckStudyState
+import com.ichi2.anki.shadow.ShadowSequenceUi
 import kotlinx.coroutines.Job
 import timber.log.Timber
-import java.text.Normalizer
-import java.util.Locale
 
 /**
  * Small, exported entry point used by other apps to start one of the known
@@ -33,7 +27,7 @@ import java.util.Locale
  */
 class ShadowIntentActivity : AnkiActivity() {
     private lateinit var state: ShadowSequenceStateStore
-    private lateinit var manager: ShadowRoundManager
+    private lateinit var sequenceUi: ShadowSequenceUi
     private var everyDeckId: DeckId? = null
     private var dailyDeckId: DeckId? = null
     private var leaveEveryRemaining = 0
@@ -43,6 +37,10 @@ class ShadowIntentActivity : AnkiActivity() {
     private var cycleDeckIds: List<DeckId> = emptyList()
     private var cycleIndex = 0
     private val cycleUnavailable = mutableSetOf<DeckId>()
+    private var arriveEverydayId: DeckId? = null
+    private var arriveFamilyId: DeckId? = null
+    private var arriveEveryRemaining = 0
+    private var arriveEveryEmpty = false
     private var bedtimeDeckId: DeckId? = null
     private var heartSutraDeckId: DeckId? = null
     private var boardChildDeckId: DeckId? = null
@@ -135,7 +133,7 @@ class ShadowIntentActivity : AnkiActivity() {
         }
 
         state = ShadowSequenceStateStore(this)
-        manager = ShadowRoundManager(this)
+        sequenceUi = ShadowSequenceUi(this)
         sequenceJob =
             launchCatchingTask {
                 try {
@@ -170,6 +168,10 @@ class ShadowIntentActivity : AnkiActivity() {
         dailyDeckId = null
         leaveEveryRemaining = 0
         leaveEveryEmpty = false
+        arriveEverydayId = null
+        arriveFamilyId = null
+        arriveEveryRemaining = 0
+        arriveEveryEmpty = false
         bedtimeDeckId = null
         heartSutraDeckId = null
         boardChildDeckId = null
@@ -193,8 +195,8 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runLeaveSequence() {
-        everyDeckId = resolveFilteredDeck(EVERY_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        dailyDeckId = resolveFilteredDeck(DAILY_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        everyDeckId = sequenceUi.resolveFilteredDeck(EVERY_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        dailyDeckId = sequenceUi.resolveFilteredDeck(DAILY_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
         startLeaveEveryBatch()
     }
 
@@ -202,7 +204,7 @@ class ShadowIntentActivity : AnkiActivity() {
         val every = everyDeckId ?: return fail(R.string.shadow_intent_deck_missing)
         leaveEveryRemaining = ShadowSequenceCatalog.LEAVE_EVERY_BATCH
         leaveEveryEmpty = false
-        if (!ShadowRoundUi.prepareFilteredDeckForReview(this, every)) {
+        if (!sequenceUi.prepare(every)) {
             leaveEveryEmpty = true
             startLeaveDaily()
             return
@@ -216,7 +218,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         val every = everyDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (!manager.hasCards(every)) {
+        if (!sequenceUi.hasCards(every)) {
             leaveEveryEmpty = true
             startLeaveDaily()
             return
@@ -227,7 +229,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startLeaveDaily() {
         val daily = dailyDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (!ShadowRoundUi.prepareFilteredDeckForReview(this, daily)) {
+        if (!sequenceUi.prepare(daily)) {
             if (leaveEveryEmpty) {
                 finish()
             } else {
@@ -239,42 +241,52 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runArriveHome() {
-        startFamilyEveryday()
+        arriveEverydayId = sequenceUi.resolveFilteredDeck(FAMILY_EVERYDAY_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        arriveFamilyId = sequenceUi.resolveDeck(FAMILY_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        startArriveEveryBatch()
     }
 
-    private suspend fun startFamilyEveryday() {
-        val deck = resolveFilteredDeck(FAMILY_EVERYDAY_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
-            startReview(Phase.FAMILY_EVERYDAY, deck)
-        } else {
-            startFamily()
+    private suspend fun startArriveEveryBatch() {
+        arriveEveryRemaining = ShadowSequenceCatalog.ARRIVE_EVERY_BATCH
+        arriveEveryEmpty = false
+        startNextArriveEvery()
+    }
+
+    private suspend fun startNextArriveEvery() {
+        if (arriveEveryRemaining <= 0) {
+            startArriveFamily()
+            return
         }
+        val deck = arriveEverydayId ?: return fail(R.string.shadow_intent_deck_missing)
+        if (!sequenceUi.isUsable(deck)) {
+            arriveEveryEmpty = true
+            startArriveFamily()
+            return
+        }
+        arriveEveryRemaining--
+        startReview(Phase.FAMILY_EVERYDAY, deck, oneCard = true)
     }
 
-    private suspend fun startFamily() {
-        val deck = resolveDeck(FAMILY_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        ShadowRoundUi.prepareNormalDeckForReview(this, deck)
-        val available =
-            withCol {
-                decks.select(deck)
-                currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-            }
-        if (available) {
-            startReview(Phase.FAMILY, deck)
-        } else {
+    private suspend fun startArriveFamily() {
+        val deck = arriveFamilyId ?: return fail(R.string.shadow_intent_deck_missing)
+        if (sequenceUi.isUsable(deck)) {
+            startReview(Phase.FAMILY, deck, oneCard = true)
+        } else if (arriveEveryEmpty) {
             finish()
+        } else {
+            startArriveEveryBatch()
         }
     }
 
     private suspend fun runBedtime() {
-        bedtimeDeckId = resolveFilteredDeck(BEDTIME_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        heartSutraDeckId = resolveFilteredDeck(HEART_SUTRA_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        bedtimeDeckId = sequenceUi.resolveFilteredDeck(BEDTIME_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        heartSutraDeckId = sequenceUi.resolveFilteredDeck(HEART_SUTRA_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
         startBedtime()
     }
 
     private suspend fun startBedtime() {
         val deck = bedtimeDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
+        if (sequenceUi.prepare(deck)) {
             startReview(Phase.BEDTIME, deck)
         } else {
             startHeartSutra()
@@ -283,7 +295,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startHeartSutra() {
         val deck = heartSutraDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
+        if (sequenceUi.prepare(deck)) {
             startReview(Phase.HEART_SUTRA, deck)
         } else {
             finish()
@@ -291,8 +303,8 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runBoardCommonSense() {
-        val child = resolveFirstFilteredChild(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        val normal = resolveDeck(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        val child = sequenceUi.resolveFirstFilteredChild(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        val normal = sequenceUi.resolveDeck(COMMON_SENSE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
         boardChildDeckId = child
         boardNormalDeckId = normal
         startBoardChildBatch()
@@ -310,7 +322,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         val child = boardChildDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (!ShadowRoundUi.prepareFilteredDeckForReview(this, child)) {
+        if (!sequenceUi.isUsable(child)) {
             boardChildEmpty = true
             startBoardNormal()
             return
@@ -321,13 +333,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startBoardNormal() {
         val normal = boardNormalDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        ShadowRoundUi.prepareNormalDeckForReview(this, normal)
-        val available =
-            withCol {
-                decks.select(normal)
-                currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-            }
-        if (available) {
+        if (sequenceUi.isUsable(normal)) {
             startReview(Phase.BOARD_NORMAL, normal, oneCard = true)
         } else if (boardChildEmpty) {
             finish()
@@ -337,11 +343,10 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runLunchCycle() {
-        val child = resolveFirstFilteredChild(LUNCH_PARENT_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        val normal = resolveDeck(MALIN_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        val child = sequenceUi.resolveFirstFilteredChild(LUNCH_PARENT_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        val normal = sequenceUi.resolveDeck(MALIN_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
         lunchChildDeckId = child
         lunchNormalDeckId = normal
-        ShadowRoundUi.prepareNormalDeckForReview(this, normal)
         startLunchChildBatch()
     }
 
@@ -357,7 +362,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         val child = lunchChildDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        if (!ShadowRoundUi.prepareFilteredDeckForReview(this, child)) {
+        if (!sequenceUi.isUsable(child)) {
             lunchChildEmpty = true
             startLunchNormal()
             return
@@ -368,12 +373,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startLunchNormal() {
         val normal = lunchNormalDeckId ?: return fail(R.string.shadow_intent_deck_missing)
-        val available =
-            withCol {
-                decks.select(normal)
-                currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-            }
-        if (available) {
+        if (sequenceUi.isUsable(normal)) {
             startReview(Phase.LUNCH_NORMAL, normal, oneCard = true)
         } else if (lunchChildEmpty) {
             finish()
@@ -384,7 +384,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun runDinnerCycle() {
         val decks =
-            ShadowSequenceCatalog.DINNER_DECKS.map { name -> resolveDeck(name) ?: return failNamed(name) }
+            ShadowSequenceCatalog.DINNER_DECKS.map { name -> sequenceUi.resolveDeck(name) ?: return failNamed(name) }
         dinnerDeckIds = decks
         dinnerUnavailable.clear()
         startDinnerTurn(0)
@@ -396,18 +396,7 @@ class ShadowIntentActivity : AnkiActivity() {
             val index = (startIndex + offset) % dinnerDeckIds.size
             val deckId = dinnerDeckIds[index]
             if (deckId in dinnerUnavailable) return@repeat
-            val filtered = withCol { decks.isFiltered(deckId) }
-            val ready =
-                if (filtered) {
-                    ShadowRoundUi.prepareFilteredDeckForReview(this, deckId)
-                } else {
-                    ShadowRoundUi.prepareNormalDeckForReview(this, deckId)
-                    withCol {
-                        decks.select(deckId)
-                        currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-                    }
-                }
-            if (ready) {
+            if (sequenceUi.isUsable(deckId)) {
                 dinnerIndex = index
                 startReview(Phase.DINNER, deckId, oneCard = true)
                 return
@@ -417,8 +406,8 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runAlightComposition() {
-        val deck = resolveFilteredDeck(COMPOSITION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
+        val deck = sequenceUi.resolveFilteredDeck(COMPOSITION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        if (sequenceUi.prepare(deck)) {
             startReview(Phase.ALIGHT, deck)
         } else {
             finish()
@@ -430,8 +419,8 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun startMeditationCore() {
-        val deck = resolveFilteredDeck(MEDITATION_CORE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
+        val deck = sequenceUi.resolveFilteredDeck(MEDITATION_CORE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        if (sequenceUi.prepare(deck)) {
             startReview(Phase.MEDITATION_CORE, deck)
         } else {
             startMeditationMain()
@@ -439,8 +428,8 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun startMeditationMain() {
-        val deck = resolveFilteredDeck(MEDITATION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (ShadowRoundUi.prepareFilteredDeckForReview(this, deck)) {
+        val deck = sequenceUi.resolveFilteredDeck(MEDITATION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        if (sequenceUi.prepare(deck)) {
             startReview(Phase.MEDITATION_MAIN, deck)
         } else {
             finish()
@@ -451,7 +440,7 @@ class ShadowIntentActivity : AnkiActivity() {
         ShadowLog.i(ShadowLog.TAG, "morning:start")
         val deckIds =
             MORNING_DECK_NAMES.map { name ->
-                resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
+                sequenceUi.resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
             }
         morningDeckIds = deckIds
         morningLimits = MORNING_CARD_LIMITS
@@ -465,22 +454,11 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         val deckId = morningDeckIds[startIndex]
-        val filtered = withCol { decks.isFiltered(deckId) }
+        val ready = sequenceUi.isUsable(deckId)
         ShadowLog.i(
             ShadowLog.TAG,
-            "morning:stage index=$startIndex deck=$deckId filtered=$filtered limit=${morningLimits[startIndex]}",
+            "morning:stage index=$startIndex deck=$deckId ready=$ready limit=${morningLimits[startIndex]}",
         )
-        val ready =
-            if (filtered) {
-                ShadowRoundUi.prepareFilteredDeckForReview(this, deckId)
-            } else {
-                ShadowRoundUi.prepareNormalDeckForReview(this, deckId)
-                withCol {
-                    decks.select(deckId)
-                    currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-                }
-            }
-        ShadowLog.i(ShadowLog.TAG, "morning:stageReady index=$startIndex ready=$ready")
         if (!ready) {
             startMorningStage(startIndex + 1)
             return
@@ -501,16 +479,7 @@ class ShadowIntentActivity : AnkiActivity() {
             startMorningStage(morningIndex + 1)
             return
         }
-        val filtered = withCol { decks.isFiltered(deckId) }
-        val ready =
-            if (filtered) {
-                manager.hasCards(deckId)
-            } else {
-                withCol {
-                    decks.select(deckId)
-                    currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-                }
-            }
+        val ready = sequenceUi.hasCards(deckId)
         if (!ready) {
             startMorningStage(morningIndex + 1)
         } else {
@@ -521,7 +490,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private suspend fun runMixedCycle() {
         val decks =
             ShadowSequenceCatalog.MIXED_DECKS.map { name ->
-                resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
+                sequenceUi.resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
             }
         cycleDeckIds = decks
         cycleUnavailable.clear()
@@ -540,17 +509,7 @@ class ShadowIntentActivity : AnkiActivity() {
                 state.setNextDeckIndex(index)
                 return@repeat
             }
-            val filtered = withCol { decks.isFiltered(deckId) }
-            val ready =
-                if (filtered) {
-                    ShadowRoundUi.prepareFilteredDeckForReview(this, deckId)
-                } else {
-                    withCol {
-                        decks.select(deckId)
-                        currentDeckStudyState().availability == StudyAvailability.CardsAvailable
-                    }
-                }
-            if (ready) {
+            if (sequenceUi.isUsable(deckId)) {
                 cycleIndex = index
                 state.setNextDeckIndex(index)
                 startReview(Phase.CYCLE, deckId, oneCard = true)
@@ -564,6 +523,10 @@ class ShadowIntentActivity : AnkiActivity() {
         finish()
     }
 
+    private fun markActiveUnavailable() {
+        activeDeckId?.let(sequenceUi::markUnavailable)
+    }
+
     private suspend fun startReview(
         reviewPhase: Phase,
         deckId: DeckId,
@@ -571,7 +534,7 @@ class ShadowIntentActivity : AnkiActivity() {
     ) {
         phase = reviewPhase
         activeDeckId = deckId
-        withCol { decks.select(deckId) }
+        sequenceUi.selectDeck(deckId)
         val intent =
             if (oneCard) {
                 Intent(this, Reviewer::class.java).apply {
@@ -596,6 +559,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.EVERY) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "leave:everyNoMore -> daily")
+                markActiveUnavailable()
                 leaveEveryEmpty = true
                 launchCatchingTask { startLeaveDaily() }
                 return
@@ -617,6 +581,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.DAILY) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "leave:dailyNoMore everyEmpty=$leaveEveryEmpty")
+                markActiveUnavailable()
                 launchCatchingTask {
                     if (leaveEveryEmpty) {
                         finish()
@@ -635,9 +600,50 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
 
+        if (phase == Phase.FAMILY_EVERYDAY) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "arrive:everyNoMore -> family")
+                sequenceUi.markUnavailable(activeDeckId ?: 0L)
+                arriveEveryEmpty = true
+                launchCatchingTask { startArriveFamily() }
+                return
+            }
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask {
+                if (arriveEveryRemaining > 0) {
+                    startNextArriveEvery()
+                } else {
+                    startArriveFamily()
+                }
+            }
+            return
+        }
+        if (phase == Phase.FAMILY) {
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "arrive:familyNoMore everyEmpty=$arriveEveryEmpty")
+                sequenceUi.markUnavailable(activeDeckId ?: 0L)
+                launchCatchingTask {
+                    if (arriveEveryEmpty) finish() else startArriveEveryBatch()
+                }
+                return
+            }
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask { startArriveEveryBatch() }
+            return
+        }
+
         if (phase == Phase.BOARD_CHILD) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "board:childNoMore -> normal")
+                markActiveUnavailable()
                 boardChildEmpty = true
                 launchCatchingTask { startBoardNormal() }
                 return
@@ -659,6 +665,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.BOARD_NORMAL) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "board:normalNoMore childEmpty=$boardChildEmpty")
+                markActiveUnavailable()
                 launchCatchingTask {
                     if (boardChildEmpty) finish() else startBoardChildBatch()
                 }
@@ -676,6 +683,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.CYCLE) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "cycle:noMore -> next")
+                markActiveUnavailable()
                 activeDeckId?.let { cycleUnavailable.add(it) }
                 if (cycleDeckIds.isEmpty()) {
                     finish()
@@ -702,6 +710,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.LUNCH_CHILD) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "lunch:childNoMore -> normal")
+                markActiveUnavailable()
                 lunchChildEmpty = true
                 launchCatchingTask { startLunchNormal() }
                 return
@@ -723,6 +732,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.LUNCH_NORMAL) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "lunch:normalNoMore childEmpty=$lunchChildEmpty")
+                markActiveUnavailable()
                 launchCatchingTask {
                     if (lunchChildEmpty) finish() else startLunchChildBatch()
                 }
@@ -740,6 +750,7 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.DINNER) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "dinner:noMore -> next")
+                markActiveUnavailable()
                 activeDeckId?.let { dinnerUnavailable.add(it) }
                 if (dinnerDeckIds.isEmpty()) {
                     finish()
@@ -768,6 +779,7 @@ class ShadowIntentActivity : AnkiActivity() {
             }
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "morning:noMore -> next stage index=$morningIndex")
+                markActiveUnavailable()
                 launchCatchingTask { startMorningStage(morningIndex + 1) }
                 return
             }
@@ -790,12 +802,13 @@ class ShadowIntentActivity : AnkiActivity() {
         if (phase == Phase.MEDITATION_CORE) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "meditation:coreNoMore -> main")
+                markActiveUnavailable()
                 launchCatchingTask { startMeditationMain() }
                 return
             }
             val deckId = activeDeckId ?: return finish()
             launchCatchingTask {
-                if (manager.hasCards(deckId)) {
+                if (sequenceUi.hasCards(deckId)) {
                     finish()
                 } else {
                     startMeditationMain()
@@ -810,8 +823,9 @@ class ShadowIntentActivity : AnkiActivity() {
 
         if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
             ShadowLog.i(ShadowLog.TAG, "fullReview:noMore phase=$phase")
+            markActiveUnavailable()
             when (phase) {
-                Phase.FAMILY_EVERYDAY -> launchCatchingTask { startFamily() }
+                Phase.FAMILY_EVERYDAY -> finish()
                 Phase.BEDTIME -> launchCatchingTask { startHeartSutra() }
                 else -> finish()
             }
@@ -823,7 +837,7 @@ class ShadowIntentActivity : AnkiActivity() {
                 finish()
                 return@launchCatchingTask
             }
-            if (manager.hasCards(deckId)) {
+            if (sequenceUi.hasCards(deckId)) {
                 // The user left the reviewer before finishing; do not skip ahead.
                 finish()
                 return@launchCatchingTask
@@ -831,7 +845,7 @@ class ShadowIntentActivity : AnkiActivity() {
             when (phase) {
                 Phase.EVERY -> finish()
                 Phase.DAILY -> finish()
-                Phase.FAMILY_EVERYDAY -> startFamily()
+                Phase.FAMILY_EVERYDAY -> finish()
                 Phase.BEDTIME -> startHeartSutra()
                 Phase.HEART_SUTRA -> finish()
                 Phase.BOARD_CHILD -> finish()
@@ -849,54 +863,6 @@ class ShadowIntentActivity : AnkiActivity() {
             }
         }
     }
-
-    /**
-     * First filtered direct child of [parentName] in the same backend-sorted
-     * order used by the deck list. The child is intentionally not hard-coded.
-     */
-    private suspend fun resolveFirstFilteredChild(parentName: String): DeckId? =
-        withCol {
-            val parent = decks.byName(parentName) ?: return@withCol null
-            val prefix = "$parentName::"
-            decks
-                .deckAndChildNameIds(parent.id)
-                .firstOrNull { (name, id) ->
-                    id != parent.id &&
-                        name.startsWith(prefix) &&
-                        !name.removePrefix(prefix).contains("::") &&
-                        decks.isFiltered(id)
-                }?.second
-        }
-
-    private suspend fun resolveFilteredDeck(name: String): DeckId? =
-        withCol {
-            val deck = decks.byName(name) ?: return@withCol null
-            if (!decks.isFiltered(deck.id)) null else deck.id
-        }
-
-    private suspend fun resolveDeck(name: String): DeckId? =
-        withCol {
-            decks.byName(name)?.id
-                ?: run {
-                    val all = decks.allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
-                    val normalized = normalizeDeckName(name)
-                    val basename = normalizeDeckName(name.substringAfterLast("::"))
-                    all
-                        .firstOrNull { entry ->
-                            val actual = normalizeDeckName(entry.name)
-                            actual == normalized ||
-                                actual.endsWith("::$normalized") ||
-                                actual == basename ||
-                                actual.endsWith("::$basename")
-                        }?.id
-                }
-        }
-
-    private fun normalizeDeckName(name: String): String =
-        Normalizer
-            .normalize(name, Normalizer.Form.NFKC)
-            .replace(Regex("\\s+"), "")
-            .lowercase(Locale.ROOT)
 
     private fun fail(message: Int) {
         ShadowLog.e(ShadowLog.TAG, "fail message=$message")

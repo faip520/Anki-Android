@@ -29,7 +29,7 @@
 | sequence | 契约 |
 |---|---|
 | `leave_every_then_daily` | 离开每次 3 张 → 离开每日 1 张，无限循环；不按天重置 |
-| `arrive_home` | 家人everyday → 家人；不包含离开 |
+| `arrive_home` | 家人everyday 3 张 → 家人 1 张循环；不包含离开 |
 | `lunch_malin` | 佛法第一个筛选子卡组 3 张 → 马林思维 1 张循环 |
 | `board_common_sense` | Common Sense 第一个筛选子卡组 3 张 → 普通 Common Sense 1 张循环 |
 | `dinner_computer_common` | Computer Common 1 张 ↔ 算法Hot100 1 张 |
@@ -38,6 +38,15 @@
 | `bedtime` | 睡前 → 心经 |
 | `mixed_decks_cycle` | 每个卡组一张，循环到用户退出 |
 | `alight_composition` | 准备构图后完整复习 |
+
+## 准备与重建时机
+
+- 每个卡组在一次意图运行中最多准备一次，在该卡组首次使用时执行。
+- 首次准备负责收回被其他卡组占用的卡，并接着 `remainingCids` 保存进度。
+- 同一轮循环、批次切换、单卡切换都不再重建。
+- 本次运行中卡组没有可复习卡时，标记为本次不可用，后续跳过。
+- 下次重新进入意图时创建新的准备状态，重新准备/重建并接着保存进度。
+- 这样用户能感知“本次复习完了”，不会被自动重建拉回无限循环。
 
 ## 固定卡组名
 
