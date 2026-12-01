@@ -65,6 +65,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private var sequenceJob: Job? = null
     private var ownsRunning = false
     private var pendingSequenceIntent: Intent? = null
+    private var restartAfterDestroy: Intent? = null
 
     private val reviewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -118,6 +119,14 @@ class ShadowIntentActivity : AnkiActivity() {
             ShadowLog.TAG,
             "ShadowIntentActivity.onNewIntent finishing=$isFinishing state=${lifecycle.currentState}",
         )
+        if (isFinishing || isDestroyed) {
+            // A finishing instance can never resume. Re-deliver the intent to a
+            // fresh instance after this one has released the running guard.
+            ShadowLog.w(ShadowLog.TAG, "ShadowIntentActivity restarting after destroy")
+            restartAfterDestroy =
+                Intent(intent).setClass(this, ShadowIntentActivity::class.java)
+            return
+        }
         pendingSequenceIntent = intent
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             pendingSequenceIntent = null
@@ -924,7 +933,15 @@ class ShadowIntentActivity : AnkiActivity() {
                 running = false
             }
         }
+        val restart = restartAfterDestroy
+        restartAfterDestroy = null
         super.onDestroy()
+        if (restart != null) {
+            restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            runCatching {
+                applicationContext.startActivity(restart)
+            }.onFailure { ShadowLog.e(ShadowLog.TAG, "failed to restart intent", it) }
+        }
     }
 
     private enum class Phase {

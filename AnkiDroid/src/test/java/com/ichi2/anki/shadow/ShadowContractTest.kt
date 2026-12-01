@@ -134,6 +134,13 @@ class ShadowContractTest {
     }
 
     @Test
+    fun `restarts a new intent when the old activity is finishing`() {
+        val intent = source("shadow/intent/ShadowIntentActivity.kt")
+        assertTrue(intent.contains("restartAfterDestroy"))
+        assertTrue(intent.contains("ShadowIntentActivity restarting after destroy"))
+    }
+
+    @Test
     fun `manager exposes preparation instead of public rebuild internals`() {
         val manager = source("shadow/ShadowRoundManager.kt")
         assertTrue(manager.contains("private suspend fun prepareRebuild"))
