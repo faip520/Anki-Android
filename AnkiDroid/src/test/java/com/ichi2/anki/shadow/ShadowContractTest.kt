@@ -142,6 +142,13 @@ class ShadowContractTest {
     }
 
     @Test
+    fun `stale pending cards fall back to the original search`() {
+        val manager = source("shadow/ShadowRoundManager.kt")
+        assertTrue(manager.contains("stale toBuild -> search fallback"))
+        assertTrue(manager.contains("RebuildSource.Search(preset.search)"))
+    }
+
+    @Test
     fun `manager exposes preparation instead of public rebuild internals`() {
         val manager = source("shadow/ShadowRoundManager.kt")
         assertTrue(manager.contains("private suspend fun prepareRebuild"))

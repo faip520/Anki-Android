@@ -104,3 +104,15 @@
 
 `ShadowIntentDefaults` 保存现有 10 个意图的默认配置，`ShadowIntentStore` 保存用户编排。
 `ShadowIntentActivity` 统一用 `startConfiguredSequence` 执行所有配置，不再按 sequence 写死分支。
+
+## 失效进度回退
+
+`remainingCids` 是唯一持久化的实时进度。准备时的 `toBuild = remainingCids ∪ 当前实际卡` 只是临时集合，不持久化。
+
+如果按 `toBuild` 重建后为 0，但预设的原始搜索非空：
+
+1. 用原始搜索条件重新构建筛选卡组
+2. 把实际结果写回 `remainingCids`
+3. 继续本次复习
+
+该逻辑在 `ShadowRoundManager.prepareDeckForReview` 中统一实现，所有意图共用。

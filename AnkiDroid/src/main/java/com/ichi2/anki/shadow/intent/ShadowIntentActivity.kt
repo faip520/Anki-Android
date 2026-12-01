@@ -565,7 +565,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun startConfiguredSequence(spec: ShadowIntentSpec) {
         if (spec.steps.isEmpty()) {
-            ShadowLog.w(ShadowLog.TAG, "configured intent has no steps sequence=${'$'}{spec.sequence}")
+            ShadowLog.w(ShadowLog.TAG, "configured intent has no steps sequence=${spec.sequence}")
             finish()
             return
         }
@@ -574,7 +574,7 @@ class ShadowIntentActivity : AnkiActivity() {
         customPlan = spec.steps.map { it.count.coerceAtLeast(0) }
         ShadowLog.i(
             ShadowLog.TAG,
-            "custom:start sequence=${'$'}{spec.sequence} mode=${'$'}{spec.mode} repeat=${'$'}{spec.repeat} steps=${'$'}{spec.steps.size}",
+            "custom:start sequence=${spec.sequence} mode=${spec.mode} repeat=${spec.repeat} steps=${spec.steps.size}",
         )
         startCustomRound()
     }
@@ -586,7 +586,7 @@ class ShadowIntentActivity : AnkiActivity() {
         customRoundHadProgress = false
         ShadowLog.i(
             ShadowLog.TAG,
-            "custom:round sequence=${'$'}{spec.sequence} plan=${'$'}{customPlan}",
+            "custom:round sequence=${spec.sequence} plan=$customPlan",
         )
         startNextCustomReview()
     }
@@ -639,7 +639,7 @@ class ShadowIntentActivity : AnkiActivity() {
         val spec = customSpec ?: return finish()
         ShadowLog.i(
             ShadowLog.TAG,
-            "custom:roundDone sequence=${'$'}{spec.sequence} progress=$customRoundHadProgress",
+            "custom:roundDone sequence=${spec.sequence} progress=$customRoundHadProgress",
         )
         if (!spec.repeat || !customRoundHadProgress) {
             finish()

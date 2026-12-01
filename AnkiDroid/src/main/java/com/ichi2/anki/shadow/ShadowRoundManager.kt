@@ -237,10 +237,10 @@ class ShadowRoundManager(
             progressMutex.withLock {
                 val preset = store.findByDeckId(deckId) ?: return@withLock
                 if (preset.remainingCids.isEmpty()) return@withLock
-                val remaining = ShadowPendingProgress(preset.remainingCids).withoutAnswered(cardId).cids
+                val remaining = ShadowRemainingProgress(preset.remainingCids).withoutAnswered(cardId).cids
                 if (remaining != preset.remainingCids) {
                     store.upsert(preset.copy(remainingCids = remaining))
-                    ShadowLog.d(ShadowLog.TAG, "answered deck=$deckId card=$cardId pending=${remaining.size}")
+                    ShadowLog.d(ShadowLog.TAG, "answered deck=$deckId card=$cardId remaining=${remaining.size}")
                 }
             }
         }
@@ -259,15 +259,7 @@ class ShadowRoundManager(
             ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview deck=$deckId forceFull=$forceFullRebuild")
             val preset = ensurePreset(deckId) ?: return@withLock ShadowDeckPreparation(false, false)
             if (forceFullRebuild) {
-                if (preset.search.isBlank()) return@withLock ShadowDeckPreparation(false, false)
-                val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
-                executeRebuild(
-                    RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
-                    clearConflicts = true,
-                )
-                val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
-                store.upsert(preset.copy(remainingCids = built.toSet()))
-                ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview force built=${built.size}")
+                val built = rebuildFromSearch(preset, deckId)
                 return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
             }
 
@@ -278,33 +270,56 @@ class ShadowRoundManager(
                     ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview initialized=${actual.size}")
                     return@withLock ShadowDeckPreparation(true, false)
                 }
-                if (preset.search.isBlank()) return@withLock ShadowDeckPreparation(false, false)
-                val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
-                executeRebuild(
-                    RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
-                    clearConflicts = true,
-                )
-                val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
-                store.upsert(preset.copy(remainingCids = built.toSet()))
-                ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview force built=${built.size}")
+                val built = rebuildFromSearch(preset, deckId)
                 return@withLock ShadowDeckPreparation(built.isNotEmpty(), true)
             }
 
-            val pending = ShadowPendingProgress(preset.remainingCids).mergedWith(actual).cids
-            val query = ShadowRoundEngine.cidSearch(pending.toList())
+            val toBuild = ShadowRemainingProgress(preset.remainingCids).mergedWith(actual).cids
+            val query = ShadowRoundEngine.cidSearch(toBuild.toList())
             val conflicts = withCol { ShadowRoundEngine.findConflicts(this, query, deckId) }
             executeRebuild(
-                RebuildPlan(preset, RebuildSource.CardIds(pending.toList()), conflicts),
+                RebuildPlan(preset, RebuildSource.CardIds(toBuild.toList()), conflicts),
                 clearConflicts = true,
             )
             val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
             store.upsert(preset.copy(remainingCids = built.toSet()))
             ShadowLog.i(
                 ShadowLog.TAG,
-                "prepareDeckForReview pending=${pending.size} built=${built.size} conflicts=${conflicts.size}",
+                "prepareDeckForReview toBuild=${toBuild.size} built=${built.size} conflicts=${conflicts.size}",
             )
+            if (built.isEmpty() && preset.search.isNotBlank()) {
+                // Saved remaining ids can go stale (deleted, moved, or no longer
+                // matched by any filtered deck). At entry time, rebuild from
+                // the original search instead of declaring this deck empty.
+                ShadowLog.i(ShadowLog.TAG, "prepareDeckForReview stale toBuild -> search fallback")
+                val fallbackBuilt = rebuildFromSearch(preset, deckId)
+                return@withLock ShadowDeckPreparation(fallbackBuilt.isNotEmpty(), true)
+            }
             ShadowDeckPreparation(built.isNotEmpty(), false)
         }
+
+    /**
+     * Rebuild a filtered deck from its canonical search and persist the result.
+     * Caller holds [progressMutex].
+     */
+    private suspend fun rebuildFromSearch(
+        preset: ShadowPreset,
+        deckId: DeckId,
+    ): List<Long> {
+        if (preset.search.isBlank()) return emptyList()
+        val conflicts = withCol { ShadowRoundEngine.findConflicts(this, preset.search, deckId) }
+        executeRebuild(
+            RebuildPlan(preset, RebuildSource.Search(preset.search), conflicts),
+            clearConflicts = true,
+        )
+        val built = withCol { ShadowRoundEngine.remainingCids(this, deckId) }
+        store.upsert(preset.copy(remainingCids = built.toSet()))
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "prepareDeckForReview searchRebuild built=${built.size} conflicts=${conflicts.size}",
+        )
+        return built
+    }
 
     /** Boolean readiness check for callers which must not inspect card counts. */
     suspend fun hasCards(deckId: DeckId): Boolean = withCol { ShadowRoundEngine.cardCount(this, deckId) > 0 }

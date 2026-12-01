@@ -6,12 +6,12 @@
 package com.ichi2.anki.shadow
 
 /** Pure live-pending-card rules used by the Shadow manager. */
-data class ShadowPendingProgress(
+data class ShadowRemainingProgress(
     val cids: Set<Long>,
 ) {
-    fun mergedWith(actual: Collection<Long>): ShadowPendingProgress = copy(cids = cids + actual)
+    fun mergedWith(actual: Collection<Long>): ShadowRemainingProgress = copy(cids = cids + actual)
 
-    fun withoutAnswered(cardId: Long): ShadowPendingProgress = copy(cids = cids - cardId)
+    fun withoutAnswered(cardId: Long): ShadowRemainingProgress = copy(cids = cids - cardId)
 
     fun isComplete(): Boolean = cids.isEmpty()
 }
