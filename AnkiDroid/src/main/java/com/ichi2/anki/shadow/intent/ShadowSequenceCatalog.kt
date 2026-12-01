@@ -73,4 +73,15 @@ object ShadowSequenceCatalog {
 
     /** 0 means review the whole deck. */
     val MORNING_CARD_LIMITS = listOf(2, 2, 1, 2, 0)
+
+    val MIXED_DECKS =
+        listOf(
+            "💗自我提升::1杂项(乱序)",
+            "💗自我提升::2杂项(乱序)核心",
+            "💗自我提升::3习惯",
+            "💗自我提升::3习惯(核心)",
+            "💗自我提升::忏悔",
+            "AI::Agent开发",
+            "Computer Common",
+        )
 }

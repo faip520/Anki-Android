@@ -67,3 +67,14 @@
 - 当前基线：`pre-upstream-merge-alpha66` / `backup/feature-shadow-round-alpha66`
 - 先跑测试，再在上游分支上解决冲突。
 - 测试失败时修改合并结果，不要弱化契约测试。
+
+## 意图说明同步
+
+每次修改意图顺序、数量或卡组名，必须同步更新：
+
+1. `ShadowSequenceCatalog` 的卡组、批次和顺序常量
+2. `ShadowIntentActivity` 的实际流程
+3. `values/strings_shadow.xml` 与 `values-zh-rCN/strings_shadow.xml` 的说明
+4. `ShadowIntentDocumentationTest`
+
+`ShadowIntentDocumentationTest` 会检查所有 sequence 都有中英文标题和正文，并检查说明中的卡组名与 catalog 一致。只改代码不改说明时，测试会失败。

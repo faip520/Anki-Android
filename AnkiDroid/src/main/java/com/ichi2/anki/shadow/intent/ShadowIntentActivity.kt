@@ -520,7 +520,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private suspend fun runMixedCycle() {
         val decks =
-            cycleDeckNames.map { name ->
+            ShadowSequenceCatalog.MIXED_DECKS.map { name ->
                 resolveDeck(name) ?: return fail(R.string.shadow_intent_deck_missing)
             }
         cycleDeckIds = decks
@@ -972,17 +972,6 @@ class ShadowIntentActivity : AnkiActivity() {
 
         val MORNING_DECK_NAMES = ShadowSequenceCatalog.MORNING_DECKS
         val MORNING_CARD_LIMITS = ShadowSequenceCatalog.MORNING_CARD_LIMITS
-
-        val cycleDeckNames =
-            listOf(
-                "💗自我提升::1杂项(乱序)",
-                "💗自我提升::2杂项(乱序)核心",
-                "💗自我提升::3习惯",
-                "💗自我提升::3习惯(核心)",
-                "💗自我提升::忏悔",
-                "AI::Agent开发",
-                "Computer Common",
-            )
 
         private val runningLock = Any()
         private var running = false

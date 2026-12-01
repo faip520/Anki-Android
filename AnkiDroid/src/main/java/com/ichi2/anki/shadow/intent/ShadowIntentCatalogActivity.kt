@@ -36,6 +36,11 @@ class ShadowIntentCatalogActivity : AnkiActivity() {
         )
         addSection(
             root,
+            getString(R.string.shadow_intent_leave_title),
+            getString(R.string.shadow_intent_leave_body),
+        )
+        addSection(
+            root,
             getString(R.string.shadow_intent_cycle_title),
             getString(R.string.shadow_intent_cycle_body),
         )
