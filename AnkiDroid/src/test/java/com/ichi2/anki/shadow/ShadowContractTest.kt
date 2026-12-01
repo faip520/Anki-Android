@@ -149,6 +149,13 @@ class ShadowContractTest {
     }
 
     @Test
+    fun `manual rebuild uses the original search`() {
+        val manager = source("shadow/ShadowRoundManager.kt")
+        assertTrue(manager.contains("rebuildForUi deck="))
+        assertTrue(manager.contains("prepareDeckForReview(deckId, forceFullRebuild = true)"))
+    }
+
+    @Test
     fun `manager exposes preparation instead of public rebuild internals`() {
         val manager = source("shadow/ShadowRoundManager.kt")
         assertTrue(manager.contains("private suspend fun prepareRebuild"))

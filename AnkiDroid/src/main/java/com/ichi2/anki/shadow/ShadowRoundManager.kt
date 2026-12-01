@@ -324,14 +324,10 @@ class ShadowRoundManager(
     /** Boolean readiness check for callers which must not inspect card counts. */
     suspend fun hasCards(deckId: DeckId): Boolean = withCol { ShadowRoundEngine.cardCount(this, deckId) > 0 }
 
-    /** Rebuild for the manual long-press action; returns false when current progress is preserved. */
+    /** Rebuild for the manual UI action, always from the original search. */
     suspend fun rebuildForUi(deckId: DeckId): Boolean {
-        val preset = ensurePreset(deckId) ?: return false
-        val count = withCol { ShadowRoundEngine.cardCount(this, deckId) }
-        if (count > 0 && preset.remainingCids.isEmpty()) return false
-        val plan = prepareRebuild(deckId) ?: return false
-        executeRebuild(plan, clearConflicts = true)
-        return true
+        ShadowLog.i(ShadowLog.TAG, "rebuildForUi deck=$deckId from search")
+        return prepareDeckForReview(deckId, forceFullRebuild = true).ready
     }
 
     /** Complete a newly created filtered deck by reclaiming matching cards held elsewhere. */
