@@ -90,10 +90,11 @@ class ShadowContractTest {
     }
 
     @Test
-    fun `morning is dispatched and unknown sequences fail loudly`() {
+    fun `configured intents are loaded from the spec store`() {
         val intent = source("shadow/intent/ShadowIntentActivity.kt")
-        assertTrue(intent.contains("SEQUENCE_MORNING -> runMorningCycle()"))
-        assertTrue(intent.contains("No handler for sequence"))
+        assertTrue(intent.contains("ShadowIntentStore(this).find"))
+        assertTrue(intent.contains("startConfiguredSequence(spec)"))
+        assertTrue(intent.contains("Phase.CUSTOM"))
     }
 
     @Test

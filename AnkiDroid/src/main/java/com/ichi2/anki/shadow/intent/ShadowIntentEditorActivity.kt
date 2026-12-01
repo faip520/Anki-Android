@@ -1,0 +1,380 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: Copyright (c) 2026 AnkiDroid contributors
+ */
+
+package com.ichi2.anki.shadow.intent
+
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import com.ichi2.anki.AnkiActivity
+import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.R
+import com.ichi2.anki.common.time.TimeManager
+import com.ichi2.anki.common.utils.android.showThemedToast
+import com.ichi2.anki.launchCatchingTask
+
+/** Local editor for dynamic Shadow intent specifications. */
+class ShadowIntentEditorActivity : AnkiActivity() {
+    private lateinit var store: ShadowIntentStore
+    private lateinit var listContainer: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = ShadowIntentStore(this)
+        setTitle(R.string.shadow_intent_editor_button)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setContentView(createContentView())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        finish()
+        return true
+    }
+
+    private fun createContentView(): View {
+        val root =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16.dp(), 16.dp(), 16.dp(), 32.dp())
+            }
+        val intro =
+            TextView(this).apply {
+                text = getString(R.string.shadow_intent_editor_intro)
+                textSize = 14f
+                setPadding(0, 0, 0, 12.dp())
+            }
+        val addButton =
+            Button(this).apply {
+                text = getString(R.string.shadow_intent_editor_add)
+                setOnClickListener { editSpec(null) }
+            }
+        val resetButton =
+            Button(this).apply {
+                text = getString(R.string.shadow_intent_editor_reset)
+                setOnClickListener { confirmReset() }
+            }
+        listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(intro)
+        root.addView(addButton)
+        root.addView(resetButton)
+        root.addView(listContainer)
+        return ScrollView(this).apply { addView(root) }
+    }
+
+    private fun render() {
+        listContainer.removeAllViews()
+        val specs = store.load()
+        if (specs.isEmpty()) {
+            listContainer.addView(TextView(this).apply { text = getString(R.string.shadow_intent_editor_empty) })
+            return
+        }
+        specs.forEach { spec ->
+            val card =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, 12.dp(), 0, 12.dp())
+                }
+            card.addView(
+                TextView(this).apply {
+                    text = spec.title.ifBlank { spec.sequence }
+                    textSize = 17f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                },
+            )
+            card.addView(
+                TextView(this).apply {
+                    text =
+                        "${spec.sequence} · ${modeLabel(
+                            spec.mode,
+                        )} · ${if (spec.repeat) {
+                            getString(
+                                R.string.shadow_intent_editor_repeat,
+                            )
+                        } else {
+                            getString(R.string.shadow_intent_editor_once)
+                        }}"
+                    textSize = 13f
+                },
+            )
+            card.addView(
+                TextView(this).apply {
+                    text = stepsSummary(spec.steps)
+                    textSize = 13f
+                    setPadding(0, 4.dp(), 0, 4.dp())
+                },
+            )
+            val buttons =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.END
+                }
+            buttons.addView(
+                Button(this).apply {
+                    text = getString(R.string.shadow_edit)
+                    setOnClickListener { editSpec(spec) }
+                },
+            )
+            buttons.addView(
+                Button(this).apply {
+                    text = getString(R.string.shadow_delete)
+                    setOnClickListener { confirmDelete(spec) }
+                },
+            )
+            card.addView(buttons)
+            listContainer.addView(card)
+        }
+    }
+
+    private fun editSpec(existing: ShadowIntentSpec?) {
+        val root =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16.dp(), 8.dp(), 16.dp(), 8.dp())
+            }
+        val sequence =
+            EditText(this).apply {
+                hint = getString(R.string.shadow_intent_editor_sequence)
+                setText(existing?.sequence ?: "custom_${TimeManager.time.intTimeMS()}")
+                inputType = InputType.TYPE_CLASS_TEXT
+            }
+        val title =
+            EditText(this).apply {
+                hint = getString(R.string.shadow_intent_editor_name)
+                setText(existing?.title ?: getString(R.string.shadow_intent_editor_new_name))
+            }
+        val repeat =
+            CheckBox(this).apply {
+                text = getString(R.string.shadow_intent_editor_repeat)
+                isChecked = existing?.repeat ?: true
+            }
+        val mode =
+            Spinner(this).apply {
+                adapter =
+                    ArrayAdapter(
+                        this@ShadowIntentEditorActivity,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        listOf(getString(R.string.shadow_intent_editor_sequential), getString(R.string.shadow_intent_editor_interleaved)),
+                    )
+                setSelection(if (existing?.mode == ShadowIntentMode.INTERLEAVED) 1 else 0)
+            }
+        val stepsContainer =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 8.dp(), 0, 8.dp())
+            }
+        val rows = mutableListOf<StepRow>()
+
+        fun addRow(step: ShadowIntentStep?) {
+            val row = StepRow(this, step?.deckRef ?: "", step?.count ?: 1)
+            rows += row
+            stepsContainer.addView(row.view)
+        }
+
+        root.addView(label(getString(R.string.shadow_intent_editor_sequence)))
+        root.addView(sequence)
+        root.addView(label(getString(R.string.shadow_intent_editor_name)))
+        root.addView(title)
+        root.addView(label(getString(R.string.shadow_intent_editor_mode)))
+        root.addView(mode)
+        root.addView(repeat)
+        root.addView(label(getString(R.string.shadow_intent_editor_steps)))
+        root.addView(stepsContainer)
+        root.addView(
+            Button(this).apply {
+                text = getString(R.string.shadow_intent_editor_add_step)
+                setOnClickListener { addRow(null) }
+            },
+        )
+        if (existing == null || existing.steps.isEmpty()) addRow(null) else existing.steps.forEach { addRow(it) }
+
+        AlertDialog
+            .Builder(this)
+            .setTitle(if (existing == null) getString(R.string.shadow_intent_editor_add) else getString(R.string.shadow_edit))
+            .setView(ScrollView(this).apply { addView(root) })
+            .setPositiveButton(R.string.shadow_save) { _, _ ->
+                val newSteps =
+                    rows.mapNotNull { row ->
+                        row.deckRef.takeIf { it.isNotBlank() }?.let { ShadowIntentStep(it, row.count()) }
+                    }
+                val newSpec =
+                    ShadowIntentSpec(
+                        sequence = sequence.text.toString().trim(),
+                        title = title.text.toString().trim(),
+                        repeat = repeat.isChecked,
+                        mode = if (mode.selectedItemPosition == 1) ShadowIntentMode.INTERLEAVED else ShadowIntentMode.SEQUENTIAL,
+                        steps = newSteps,
+                    )
+                saveSpec(existing, newSpec)
+            }.setNegativeButton(R.string.shadow_cancel, null)
+            .show()
+    }
+
+    private fun saveSpec(
+        existing: ShadowIntentSpec?,
+        spec: ShadowIntentSpec,
+    ) {
+        if (!spec.sequence.matches(Regex("[a-z][a-z0-9_]*"))) {
+            toast(R.string.shadow_intent_editor_invalid_sequence)
+            return
+        }
+        if (store.load().any { it.sequence == spec.sequence && it.sequence != existing?.sequence }) {
+            toast(R.string.shadow_intent_editor_duplicate_sequence)
+            return
+        }
+        if (spec.title.isBlank() || spec.steps.isEmpty()) {
+            toast(R.string.shadow_intent_editor_invalid_steps)
+            return
+        }
+        if (spec.mode == ShadowIntentMode.INTERLEAVED && spec.steps.any { it.count == 0 }) {
+            toast(R.string.shadow_intent_editor_interleaved_all)
+            return
+        }
+        if (spec.steps.any { it.count < 0 }) {
+            toast(R.string.shadow_intent_editor_invalid_steps)
+            return
+        }
+        store.upsert(spec, existing?.sequence)
+        render()
+    }
+
+    private fun confirmDelete(spec: ShadowIntentSpec) {
+        AlertDialog
+            .Builder(this)
+            .setMessage(getString(R.string.shadow_intent_editor_confirm_delete, spec.sequence))
+            .setPositiveButton(R.string.shadow_delete) { _, _ ->
+                store.delete(spec.sequence)
+                render()
+            }.setNegativeButton(R.string.shadow_cancel, null)
+            .show()
+    }
+
+    private fun confirmReset() {
+        AlertDialog
+            .Builder(this)
+            .setMessage(R.string.shadow_intent_editor_confirm_reset)
+            .setPositiveButton(R.string.shadow_intent_editor_reset) { _, _ ->
+                store.resetDefaults()
+                render()
+            }.setNegativeButton(R.string.shadow_cancel, null)
+            .show()
+    }
+
+    private fun label(text: String): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            setPadding(0, 8.dp(), 0, 2.dp())
+        }
+
+    private fun modeLabel(mode: ShadowIntentMode): String =
+        getString(
+            if (mode ==
+                ShadowIntentMode.SEQUENTIAL
+            ) {
+                R.string.shadow_intent_editor_sequential
+            } else {
+                R.string.shadow_intent_editor_interleaved
+            },
+        )
+
+    private fun deckLabel(ref: String): String =
+        if (ref.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)) {
+            getString(
+                R.string.shadow_intent_editor_auto_child,
+                ref.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX),
+            )
+        } else {
+            ref
+        }
+
+    private fun stepsSummary(steps: List<ShadowIntentStep>): String =
+        steps.joinToString("  →  ") { step ->
+            "${deckLabel(step.deckRef)} × ${if (step.count == 0) getString(R.string.shadow_intent_editor_all) else step.count}"
+        }
+
+    private fun toast(message: Int) {
+        showThemedToast(this, getString(message), false)
+    }
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
+
+    private inner class StepRow(
+        private val context: android.content.Context,
+        var deckRef: String,
+        initialCount: Int,
+    ) {
+        val view = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        private val deckButton =
+            Button(context).apply {
+                text = if (deckRef.isBlank()) getString(R.string.shadow_intent_editor_pick_deck) else deckLabel(deckRef)
+                setOnClickListener {
+                    pickDeck { name ->
+                        deckRef = name
+                        text = name
+                    }
+                }
+            }
+        private val count =
+            EditText(context).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                hint = getString(R.string.shadow_intent_editor_count)
+                setText(initialCount.toString())
+                if (initialCount == 0) hint = getString(R.string.shadow_intent_editor_all)
+            }
+
+        init {
+            view.addView(deckButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            view.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
+            view.addView(
+                Button(context).apply {
+                    text = "−"
+                    setOnClickListener {
+                        view.visibility = View.GONE
+                        deckRef = ""
+                    }
+                },
+            )
+        }
+
+        fun count(): Int = count.text.toString().toIntOrNull() ?: 1
+    }
+
+    private fun pickDeck(onPick: (String) -> Unit) {
+        launchCatchingTask {
+            val choices =
+                withCol {
+                    decks
+                        .allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
+                        .map { entry -> entry.name to decks.isFiltered(entry.id) }
+                }
+            if (choices.isEmpty()) {
+                toast(R.string.shadow_intent_editor_no_decks)
+                return@launchCatchingTask
+            }
+            val labels = choices.map { (name, filtered) -> if (filtered) "$name  [筛选]" else name }
+            AlertDialog
+                .Builder(this@ShadowIntentEditorActivity)
+                .setTitle(R.string.shadow_intent_editor_pick_deck)
+                .setItems(labels.toTypedArray()) { _, which -> onPick(choices[which].first) }
+                .setNegativeButton(R.string.shadow_cancel, null)
+                .show()
+        }
+    }
+}

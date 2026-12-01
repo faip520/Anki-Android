@@ -323,6 +323,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".shadow.intent.ShadowIntentEditorActivity"
+            android:exported="false"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            />
+        <activity
             android:name=".shadow.ShadowAddNoteShortcutActivity"
             android:exported="true"
             android:excludeFromRecents="true"

@@ -18,6 +18,10 @@ import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.shadow.ShadowLog
 import com.ichi2.anki.shadow.ShadowSequenceUi
+import com.ichi2.anki.shadow.intent.ShadowIntentMode
+import com.ichi2.anki.shadow.intent.ShadowIntentSpec
+import com.ichi2.anki.shadow.intent.ShadowIntentStore
+import com.ichi2.anki.shadow.intent.resolveStepDeck
 import kotlinx.coroutines.Job
 import timber.log.Timber
 
@@ -66,6 +70,13 @@ class ShadowIntentActivity : AnkiActivity() {
     private var ownsRunning = false
     private var pendingSequenceIntent: Intent? = null
     private var restartAfterDestroy: Intent? = null
+    private var customSpec: ShadowIntentSpec? = null
+    private var customDecks: List<DeckId?> = emptyList()
+    private var customPlan: List<Int> = emptyList()
+    private var customRemaining: MutableList<Int> = mutableListOf()
+    private var customStepIndex = 0
+    private var customFullStep = false
+    private var customRoundHadProgress = false
 
     private val reviewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -137,9 +148,13 @@ class ShadowIntentActivity : AnkiActivity() {
     private fun handleSequence(intent: Intent?) {
         val requestedSequence = intent?.getStringExtra(EXTRA_SEQUENCE)
         ShadowLog.i(ShadowLog.TAG, "handleSequence action=${intent?.action} sequence=$requestedSequence")
-        if (intent?.action != ACTION_RUN_SEQUENCE ||
-            requestedSequence !in ShadowSequenceCatalog.KNOWN_SEQUENCES
-        ) {
+        val spec =
+            if (intent?.action == ACTION_RUN_SEQUENCE && requestedSequence != null) {
+                ShadowIntentStore(this).find(requestedSequence)
+            } else {
+                null
+            }
+        if (spec == null) {
             ShadowLog.w(ShadowLog.TAG, "Unknown sequence=$requestedSequence")
             fail(R.string.shadow_intent_unknown)
             return
@@ -150,22 +165,7 @@ class ShadowIntentActivity : AnkiActivity() {
         sequenceJob =
             launchCatchingTask {
                 try {
-                    when (requestedSequence) {
-                        SEQUENCE_LEAVE_EVERY_THEN_DAILY -> runLeaveSequence()
-                        SEQUENCE_ARRIVE_HOME -> runArriveHome()
-                        SEQUENCE_MIXED_DECKS_CYCLE -> runMixedCycle()
-                        SEQUENCE_BEDTIME -> runBedtime()
-                        SEQUENCE_BOARD_COMMON_SENSE -> runBoardCommonSense()
-                        SEQUENCE_ALIGHT_COMPOSITION -> runAlightComposition()
-                        SEQUENCE_LUNCH_MALIN -> runLunchCycle()
-                        SEQUENCE_DINNER_COMPUTER_COMMON -> runDinnerCycle()
-                        SEQUENCE_MEDITATION -> runMeditation()
-                        SEQUENCE_MORNING -> runMorningCycle()
-                        else -> {
-                            ShadowLog.w(ShadowLog.TAG, "No handler for sequence=$requestedSequence")
-                            fail(R.string.shadow_intent_unknown)
-                        }
-                    }
+                    startConfiguredSequence(spec)
                 } catch (e: Exception) {
                     Timber.e(e, "Shadow sequence failed")
                     ShadowLog.e(ShadowLog.TAG, "sequence failed: ${e.javaClass.name}: ${e.message}", e)
@@ -209,6 +209,13 @@ class ShadowIntentActivity : AnkiActivity() {
         cycleDeckIds = emptyList()
         cycleIndex = 0
         cycleUnavailable.clear()
+        customSpec = null
+        customDecks = emptyList()
+        customPlan = emptyList()
+        customRemaining = mutableListOf()
+        customStepIndex = 0
+        customFullStep = false
+        customRoundHadProgress = false
     }
 
     private suspend fun runLeaveSequence() {
@@ -556,6 +563,126 @@ class ShadowIntentActivity : AnkiActivity() {
         finish()
     }
 
+    private suspend fun startConfiguredSequence(spec: ShadowIntentSpec) {
+        if (spec.steps.isEmpty()) {
+            ShadowLog.w(ShadowLog.TAG, "configured intent has no steps sequence=${'$'}{spec.sequence}")
+            finish()
+            return
+        }
+        customSpec = spec
+        customDecks = spec.steps.map { sequenceUi.resolveStepDeck(it.deckRef) }
+        customPlan = spec.steps.map { it.count.coerceAtLeast(0) }
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "custom:start sequence=${'$'}{spec.sequence} mode=${'$'}{spec.mode} repeat=${'$'}{spec.repeat} steps=${'$'}{spec.steps.size}",
+        )
+        startCustomRound()
+    }
+
+    private suspend fun startCustomRound() {
+        val spec = customSpec ?: return finish()
+        customRemaining = customPlan.map { if (it == 0) -1 else it }.toMutableList()
+        customStepIndex = 0
+        customRoundHadProgress = false
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "custom:round sequence=${'$'}{spec.sequence} plan=${'$'}{customPlan}",
+        )
+        startNextCustomReview()
+    }
+
+    private suspend fun startNextCustomReview() {
+        val spec = customSpec ?: return finish()
+        if (customDecks.isEmpty() || customPlan.isEmpty()) return finish()
+
+        if (spec.mode == ShadowIntentMode.INTERLEAVED) {
+            repeat(customDecks.size) { offset ->
+                val index = (customStepIndex + offset) % customDecks.size
+                if (customRemaining[index] <= 0) return@repeat
+                val deckId = customDecks[index]
+                if (deckId == null || !sequenceUi.isUsable(deckId)) {
+                    customRemaining[index] = 0
+                    return@repeat
+                }
+                customStepIndex = index
+                customFullStep = false
+                customRoundHadProgress = true
+                startReview(Phase.CUSTOM, deckId, oneCard = true)
+                return
+            }
+            finishCustomRound()
+            return
+        }
+
+        while (customStepIndex < customDecks.size) {
+            val index = customStepIndex
+            val count = customPlan[index]
+            if (count == 0 && customRemaining[index] == 0) {
+                customStepIndex++
+                continue
+            }
+            val deckId = customDecks[index]
+            if (deckId == null || !sequenceUi.isUsable(deckId)) {
+                customRemaining[index] = 0
+                customStepIndex++
+                continue
+            }
+            customFullStep = count == 0
+            customRoundHadProgress = true
+            startReview(Phase.CUSTOM, deckId, oneCard = count > 0)
+            return
+        }
+        finishCustomRound()
+    }
+
+    private fun finishCustomRound() {
+        val spec = customSpec ?: return finish()
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "custom:roundDone sequence=${'$'}{spec.sequence} progress=$customRoundHadProgress",
+        )
+        if (!spec.repeat || !customRoundHadProgress) {
+            finish()
+        } else {
+            launchCatchingTask { startCustomRound() }
+        }
+    }
+
+    private fun onCustomReviewFinished(
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        val spec = customSpec ?: return finish()
+        if (customStepIndex !in customRemaining.indices) return finish()
+        if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+            ShadowLog.i(ShadowLog.TAG, "custom:noMore step=$customStepIndex deck=$activeDeckId")
+            markActiveUnavailable()
+            customRemaining[customStepIndex] = 0
+            advanceCustomStep(spec)
+            return
+        }
+        val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+        if (resultCode != RESULT_OK || (!customFullStep && answeredCardId == 0L)) {
+            finish()
+            return
+        }
+        if (customFullStep) {
+            customRemaining[customStepIndex] = 0
+        } else {
+            customRemaining[customStepIndex] = (customRemaining[customStepIndex] - 1).coerceAtLeast(0)
+        }
+        advanceCustomStep(spec)
+    }
+
+    private fun advanceCustomStep(spec: ShadowIntentSpec) {
+        if (spec.mode == ShadowIntentMode.INTERLEAVED) {
+            customStepIndex = (customStepIndex + 1) % customDecks.size
+        } else if (customRemaining[customStepIndex] <= 0) {
+            customStepIndex++
+        }
+        launchCatchingTask { startNextCustomReview() }
+    }
+
     private fun markActiveUnavailable() {
         activeDeckId?.let(sequenceUi::markUnavailable)
     }
@@ -589,6 +716,10 @@ class ShadowIntentActivity : AnkiActivity() {
     ) {
         ShadowLog.i(ShadowLog.TAG, "onReviewFinished phase=$phase result=$resultCode")
         if (phase == Phase.NONE) return
+        if (phase == Phase.CUSTOM) {
+            onCustomReviewFinished(resultCode, data)
+            return
+        }
         if (phase == Phase.EVERY) {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "leave:everyNoMore -> daily")
@@ -909,6 +1040,7 @@ class ShadowIntentActivity : AnkiActivity() {
                 Phase.MEDITATION_MAIN -> finish()
                 Phase.MORNING -> finish()
                 Phase.NONE -> finish()
+                Phase.CUSTOM -> finish()
                 Phase.CYCLE -> finish()
                 Phase.FAMILY -> finish()
             }
@@ -946,6 +1078,7 @@ class ShadowIntentActivity : AnkiActivity() {
 
     private enum class Phase {
         NONE,
+        CUSTOM,
         EVERY,
         DAILY,
         FAMILY_EVERYDAY,

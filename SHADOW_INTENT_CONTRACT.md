@@ -87,3 +87,16 @@
 4. `ShadowIntentDocumentationTest`
 
 `ShadowIntentDocumentationTest` 会检查所有 sequence 都有中英文标题和正文，并检查说明中的卡组名与 catalog 一致。只改代码不改说明时，测试会失败。
+
+## 动态意图编排
+
+意图不再写死在 Activity 的 when 分支中，而是由 `ShadowIntentSpec` 描述：
+
+- `sequence`：外部调用 ID
+- `title`：显示名称
+- `repeat`：只跑一轮，或循环到所有卡组都不可用
+- `mode`：`SEQUENTIAL` 顺序，`INTERLEAVED` 交叉
+- `steps`：卡组引用 + 每轮张数；`0` 表示整组复习一次
+
+`ShadowIntentDefaults` 保存现有 10 个意图的默认配置，`ShadowIntentStore` 保存用户编排。
+`ShadowIntentActivity` 统一用 `startConfiguredSequence` 执行所有配置，不再按 sequence 写死分支。
