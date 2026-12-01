@@ -58,6 +58,8 @@ class ShadowIntentDocumentationTest {
             assertTrue(value(xml, "shadow_intent_lunch_body").contains("1"))
             assertTrue(value(xml, "shadow_intent_arrive_home_body").contains("3"))
             assertTrue(value(xml, "shadow_intent_arrive_home_body").contains("1"))
+            assertTrue(value(xml, "shadow_intent_meditation_body").contains("3"))
+            assertTrue(value(xml, "shadow_intent_meditation_body").contains("1"))
         }
     }
 

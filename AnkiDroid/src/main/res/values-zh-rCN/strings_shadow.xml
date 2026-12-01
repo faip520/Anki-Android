@@ -64,7 +64,7 @@ Computer Common
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
     <string name="shadow_intent_dinner_body">Computer Common 与 算法Hot100 交替复习，每轮各一张。每个卡组在本次进入时最多准备一次，循环中不再重建。某一边没有可复习卡时，本次后续跳过该卡组，另一边继续；两边都不可用时结束。</string>
     <string name="shadow_intent_meditation_title">meditation</string>
-    <string name="shadow_intent_meditation_body">先完整准备并复习筛选卡组 💗佛法::入定核心，然后准备并复习 💗佛法::入定。每个卡组在本次进入时最多准备一次，运行中不再重建。某个卡组没有可复习卡时跳过；入定结束后整个序列结束。</string>
+    <string name="shadow_intent_meditation_body">循环复习 💗佛法::入定核心 3 张，再复习 💗佛法::入定 1 张。每个卡组在本次进入时最多准备一次，运行中不再重建。某一边没有可复习卡时，本次后续跳过该卡组，另一边继续；两边都不可用时结束。</string>
     <string name="shadow_filtered_conflicts_title">有卡组占用了本轮的卡片</string>
     <string name="shadow_filtered_conflicts_message">以下筛选卡组占用了当前轮次的卡片：
 

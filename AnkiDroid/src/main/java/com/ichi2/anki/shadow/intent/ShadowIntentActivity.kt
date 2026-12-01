@@ -51,6 +51,10 @@ class ShadowIntentActivity : AnkiActivity() {
     private var lunchNormalDeckId: DeckId? = null
     private var lunchChildRemaining = 0
     private var lunchChildEmpty = false
+    private var meditationCoreId: DeckId? = null
+    private var meditationMainId: DeckId? = null
+    private var meditationCoreRemaining = 0
+    private var meditationCoreEmpty = false
     private var dinnerDeckIds: List<DeckId> = emptyList()
     private var dinnerIndex = 0
     private val dinnerUnavailable = mutableSetOf<DeckId>()
@@ -182,6 +186,10 @@ class ShadowIntentActivity : AnkiActivity() {
         lunchNormalDeckId = null
         lunchChildRemaining = 0
         lunchChildEmpty = false
+        meditationCoreId = null
+        meditationMainId = null
+        meditationCoreRemaining = 0
+        meditationCoreEmpty = false
         dinnerDeckIds = emptyList()
         dinnerIndex = 0
         dinnerUnavailable.clear()
@@ -415,24 +423,40 @@ class ShadowIntentActivity : AnkiActivity() {
     }
 
     private suspend fun runMeditation() {
-        startMeditationCore()
+        meditationCoreId = sequenceUi.resolveFilteredDeck(MEDITATION_CORE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        meditationMainId = sequenceUi.resolveDeck(MEDITATION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
+        startMeditationCoreBatch()
     }
 
-    private suspend fun startMeditationCore() {
-        val deck = sequenceUi.resolveFilteredDeck(MEDITATION_CORE_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (sequenceUi.prepare(deck)) {
-            startReview(Phase.MEDITATION_CORE, deck)
-        } else {
+    private suspend fun startMeditationCoreBatch() {
+        meditationCoreRemaining = ShadowSequenceCatalog.MEDITATION_CORE_BATCH
+        meditationCoreEmpty = false
+        startNextMeditationCore()
+    }
+
+    private suspend fun startNextMeditationCore() {
+        if (meditationCoreRemaining <= 0) {
             startMeditationMain()
+            return
         }
+        val deck = meditationCoreId ?: return fail(R.string.shadow_intent_deck_missing)
+        if (!sequenceUi.isUsable(deck)) {
+            meditationCoreEmpty = true
+            startMeditationMain()
+            return
+        }
+        meditationCoreRemaining--
+        startReview(Phase.MEDITATION_CORE, deck, oneCard = true)
     }
 
     private suspend fun startMeditationMain() {
-        val deck = sequenceUi.resolveFilteredDeck(MEDITATION_DECK_NAME) ?: return fail(R.string.shadow_intent_deck_missing)
-        if (sequenceUi.prepare(deck)) {
-            startReview(Phase.MEDITATION_MAIN, deck)
-        } else {
+        val deck = meditationMainId ?: return fail(R.string.shadow_intent_deck_missing)
+        if (sequenceUi.isUsable(deck)) {
+            startReview(Phase.MEDITATION_MAIN, deck, oneCard = true)
+        } else if (meditationCoreEmpty) {
             finish()
+        } else {
+            startMeditationCoreBatch()
         }
     }
 
@@ -803,13 +827,18 @@ class ShadowIntentActivity : AnkiActivity() {
             if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
                 ShadowLog.i(ShadowLog.TAG, "meditation:coreNoMore -> main")
                 markActiveUnavailable()
+                meditationCoreEmpty = true
                 launchCatchingTask { startMeditationMain() }
                 return
             }
-            val deckId = activeDeckId ?: return finish()
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
             launchCatchingTask {
-                if (sequenceUi.hasCards(deckId)) {
-                    finish()
+                if (meditationCoreRemaining > 0) {
+                    startNextMeditationCore()
                 } else {
                     startMeditationMain()
                 }
@@ -817,7 +846,20 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         if (phase == Phase.MEDITATION_MAIN) {
-            finish()
+            if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                ShadowLog.i(ShadowLog.TAG, "meditation:mainNoMore coreEmpty=$meditationCoreEmpty")
+                markActiveUnavailable()
+                launchCatchingTask {
+                    if (meditationCoreEmpty) finish() else startMeditationCoreBatch()
+                }
+                return
+            }
+            val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
+            if (resultCode != RESULT_OK || answeredCardId == 0L) {
+                finish()
+                return
+            }
+            launchCatchingTask { startMeditationCoreBatch() }
             return
         }
 

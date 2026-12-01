@@ -150,7 +150,7 @@ Clear the saved progress?</string>
     <string name="shadow_intent_dinner_title">dinner_computer_common</string>
     <string name="shadow_intent_dinner_body">Alternates 1 card from Computer Common and 1 card from 算法Hot100. Each deck is prepared at most once per entry; looping does not rebuild. If one side has no available card, it is skipped for the rest of this run and the other side continues; when both are unavailable, the sequence ends.</string>
     <string name="shadow_intent_meditation_title">meditation</string>
-    <string name="shadow_intent_meditation_body">Prepares and reviews 💗佛法::入定核心 in full, then does the same for 💗佛法::入定. Each deck is prepared at most once per entry; no rebuild happens during the run. A deck with no available card is skipped; the sequence ends after 入定.</string>
+    <string name="shadow_intent_meditation_body">Repeats 3 cards from 💗佛法::入定核心, then 1 card from 💗佛法::入定. Both decks are prepared at most once per entry; no rebuild happens during the run. If one side has no available card, it is skipped for the rest of this run and the other side continues; when both are unavailable, the sequence ends.</string>
     <string name="shadow_filtered_conflicts_title">Cards are held elsewhere</string>
     <string name="shadow_filtered_conflicts_message">These decks hold cards for this round:\n\n%1$s\n\nFiltered decks will be saved and emptied, and all cards will be reclaimed.</string>
     <string name="shadow_filtered_conflicts_cleared">Reclaimed cards held by other decks.</string>

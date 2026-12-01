@@ -34,7 +34,7 @@
 | `board_common_sense` | Common Sense 第一个筛选子卡组 3 张 → 普通 Common Sense 1 张循环 |
 | `dinner_computer_common` | Computer Common 1 张 ↔ 算法Hot100 1 张 |
 | `morning` | 2 张 Everyday → 2 张 everyday（乱序）→ 1 张 佛法everyday → 2 张 生死 → 全部 早起routine |
-| `meditation` | 入定核心 → 入定 |
+| `meditation` | 入定核心 3 张 → 入定 1 张循环 |
 | `bedtime` | 睡前 → 心经 |
 | `mixed_decks_cycle` | 每个卡组一张，循环到用户退出 |
 | `alight_composition` | 准备构图后完整复习 |
