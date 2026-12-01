@@ -42,9 +42,14 @@ object ShadowRoundUi {
         deckId: DeckId,
     ) {
         val conflicts = withCol { ShadowRoundEngine.findNormalDeckConflicts(this, deckId) }
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "prepareNormal deck=$deckId conflicts=${conflicts.size} state=${activity.lifecycle.currentState} finishing=${activity.isFinishing}",
+        )
         if (conflicts.isEmpty()) return
 
         val details = conflicts.joinToString("\n") { "• ${it.deckName}: ${it.cardCount}" }
+        ShadowLog.i(ShadowLog.TAG, "prepareNormal deck=$deckId showing conflict dialog")
         suspendCancellableCoroutine { continuation ->
             AlertDialog
                 .Builder(activity)

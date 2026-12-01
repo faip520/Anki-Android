@@ -8,6 +8,7 @@ package com.ichi2.anki.shadow.intent
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import com.ichi2.anki.AbstractFlashcardViewer
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.CollectionManager.withCol
@@ -61,6 +62,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private var morningCardsLeft = 0
     private var sequenceJob: Job? = null
     private var ownsRunning = false
+    private var pendingSequenceIntent: Intent? = null
 
     private val reviewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -79,7 +81,7 @@ class ShadowIntentActivity : AnkiActivity() {
             running = true
             ownsRunning = true
         }
-        handleSequence(intent)
+        pendingSequenceIntent = intent
     }
 
     override fun onStart() {
@@ -90,6 +92,12 @@ class ShadowIntentActivity : AnkiActivity() {
     override fun onResume() {
         super.onResume()
         ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.onResume phase=$phase")
+        val pending = pendingSequenceIntent
+        if (pending != null) {
+            pendingSequenceIntent = null
+            ShadowLog.i(ShadowLog.TAG, "ShadowIntentActivity.starting pending sequence")
+            handleSequence(pending)
+        }
     }
 
     override fun onStop() {
@@ -104,7 +112,15 @@ class ShadowIntentActivity : AnkiActivity() {
         sequenceJob?.cancel()
         sequenceJob = null
         resetSequenceState()
-        handleSequence(intent)
+        ShadowLog.i(
+            ShadowLog.TAG,
+            "ShadowIntentActivity.onNewIntent finishing=$isFinishing state=${lifecycle.currentState}",
+        )
+        pendingSequenceIntent = intent
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            pendingSequenceIntent = null
+            handleSequence(intent)
+        }
     }
 
     private fun handleSequence(intent: Intent?) {
@@ -141,6 +157,7 @@ class ShadowIntentActivity : AnkiActivity() {
                     }
                 } catch (e: Exception) {
                     Timber.e(e, "Shadow sequence failed")
+                    ShadowLog.e(ShadowLog.TAG, "sequence failed: ${e.javaClass.name}: ${e.message}", e)
                     fail(R.string.shadow_intent_failed)
                 }
             }
