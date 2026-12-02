@@ -12,12 +12,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
-enum class ShadowIntentMode {
-    SEQUENTIAL,
-    INTERLEAVED,
-}
-
-@Serializable
 data class ShadowIntentStep(
     val deckRef: String,
     /** Number of cards per round; 0 means the whole deck once. */
@@ -31,7 +25,6 @@ data class ShadowIntentSpec(
     val sequence: String,
     val title: String,
     val repeat: Boolean,
-    val mode: ShadowIntentMode,
     val steps: List<ShadowIntentStep>,
 )
 
@@ -45,7 +38,6 @@ object ShadowIntentDefaults {
                 sequence = ShadowSequenceCatalog.LEAVE_EVERY_THEN_DAILY,
                 title = "离开 3+1",
                 repeat = true,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps =
                     listOf(
                         ShadowIntentStep(ShadowSequenceCatalog.EVERY_DECK_NAME, ShadowSequenceCatalog.LEAVE_EVERY_BATCH),
@@ -56,14 +48,12 @@ object ShadowIntentDefaults {
                 sequence = ShadowSequenceCatalog.MIXED_DECKS_CYCLE,
                 title = "混合卡组循环",
                 repeat = true,
-                mode = ShadowIntentMode.INTERLEAVED,
                 steps = ShadowSequenceCatalog.MIXED_DECKS.map { ShadowIntentStep(it, 1) },
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.ARRIVE_HOME,
                 title = "到家 3+1",
                 repeat = true,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps =
                     listOf(
                         ShadowIntentStep(ShadowSequenceCatalog.FAMILY_EVERYDAY_NAME, ShadowSequenceCatalog.ARRIVE_EVERY_BATCH),
@@ -74,14 +64,12 @@ object ShadowIntentDefaults {
                 sequence = ShadowSequenceCatalog.BEDTIME,
                 title = "睡前",
                 repeat = false,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps = ShadowSequenceCatalog.BEDTIME_DECKS.map { ShadowIntentStep(it, 0) },
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.BOARD_COMMON_SENSE,
                 title = "白板 3+1",
                 repeat = true,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps =
                     listOf(
                         ShadowIntentStep("${FIRST_FILTERED_CHILD_PREFIX}${ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME}", 3),
@@ -92,14 +80,12 @@ object ShadowIntentDefaults {
                 sequence = ShadowSequenceCatalog.ALIGHT_COMPOSITION,
                 title = "下车构图",
                 repeat = false,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps = listOf(ShadowIntentStep(ShadowSequenceCatalog.COMPOSITION_DECK_NAME, 0)),
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.LUNCH_MALIN,
                 title = "午饭 3+1",
                 repeat = true,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps =
                     listOf(
                         ShadowIntentStep("${FIRST_FILTERED_CHILD_PREFIX}${ShadowSequenceCatalog.LUNCH_PARENT_DECK_NAME}", 3),
@@ -110,14 +96,12 @@ object ShadowIntentDefaults {
                 sequence = ShadowSequenceCatalog.DINNER_COMPUTER_COMMON,
                 title = "晚饭交替",
                 repeat = true,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps = ShadowSequenceCatalog.DINNER_DECKS.map { ShadowIntentStep(it, 1) },
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.MEDITATION,
                 title = "冥想 3+1",
                 repeat = true,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps =
                     listOf(
                         ShadowIntentStep(ShadowSequenceCatalog.MEDITATION_CORE_DECK_NAME, ShadowSequenceCatalog.MEDITATION_CORE_BATCH),
@@ -128,7 +112,6 @@ object ShadowIntentDefaults {
                 sequence = ShadowSequenceCatalog.MORNING,
                 title = "早起",
                 repeat = false,
-                mode = ShadowIntentMode.SEQUENTIAL,
                 steps =
                     ShadowSequenceCatalog.MORNING_DECKS
                         .zip(ShadowSequenceCatalog.MORNING_CARD_LIMITS)

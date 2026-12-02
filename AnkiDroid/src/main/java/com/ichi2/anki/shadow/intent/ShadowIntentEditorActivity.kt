@@ -9,13 +9,11 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.ichi2.anki.AnkiActivity
@@ -104,12 +102,8 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             card.addView(
                 TextView(this).apply {
                     text =
-                        "${spec.sequence} · ${modeLabel(
-                            spec.mode,
-                        )} · ${if (spec.repeat) {
-                            getString(
-                                R.string.shadow_intent_editor_repeat,
-                            )
+                        "${spec.sequence} · ${if (spec.repeat) {
+                            getString(R.string.shadow_intent_editor_repeat)
                         } else {
                             getString(R.string.shadow_intent_editor_once)
                         }}"
@@ -167,16 +161,6 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                 text = getString(R.string.shadow_intent_editor_repeat)
                 isChecked = existing?.repeat ?: true
             }
-        val mode =
-            Spinner(this).apply {
-                adapter =
-                    ArrayAdapter(
-                        this@ShadowIntentEditorActivity,
-                        android.R.layout.simple_spinner_dropdown_item,
-                        listOf(getString(R.string.shadow_intent_editor_sequential), getString(R.string.shadow_intent_editor_interleaved)),
-                    )
-                setSelection(if (existing?.mode == ShadowIntentMode.INTERLEAVED) 1 else 0)
-            }
         val stepsContainer =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -194,8 +178,6 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         root.addView(sequence)
         root.addView(label(getString(R.string.shadow_intent_editor_name)))
         root.addView(title)
-        root.addView(label(getString(R.string.shadow_intent_editor_mode)))
-        root.addView(mode)
         root.addView(repeat)
         root.addView(label(getString(R.string.shadow_intent_editor_steps)))
         root.addView(stepsContainer)
@@ -223,7 +205,6 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                         sequence = sequence.text.toString().trim(),
                         title = title.text.toString().trim(),
                         repeat = repeat.isChecked,
-                        mode = if (mode.selectedItemPosition == 1) ShadowIntentMode.INTERLEAVED else ShadowIntentMode.SEQUENTIAL,
                         steps = newSteps,
                     )
                 saveSpec(existing, newSpec)
@@ -245,10 +226,6 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         }
         if (spec.title.isBlank() || spec.steps.isEmpty()) {
             toast(R.string.shadow_intent_editor_invalid_steps)
-            return
-        }
-        if (spec.mode == ShadowIntentMode.INTERLEAVED && spec.steps.any { it.count == 0 }) {
-            toast(R.string.shadow_intent_editor_interleaved_all)
             return
         }
         if (spec.steps.any { it.count < 0 }) {
@@ -287,17 +264,6 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             textSize = 13f
             setPadding(0, 8.dp(), 0, 2.dp())
         }
-
-    private fun modeLabel(mode: ShadowIntentMode): String =
-        getString(
-            if (mode ==
-                ShadowIntentMode.SEQUENTIAL
-            ) {
-                R.string.shadow_intent_editor_sequential
-            } else {
-                R.string.shadow_intent_editor_interleaved
-            },
-        )
 
     private fun deckLabel(ref: String): String =
         when {

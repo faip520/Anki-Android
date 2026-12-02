@@ -18,7 +18,6 @@ import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.shadow.ShadowLog
 import com.ichi2.anki.shadow.ShadowSequenceUi
-import com.ichi2.anki.shadow.intent.ShadowIntentMode
 import com.ichi2.anki.shadow.intent.ShadowIntentSpec
 import com.ichi2.anki.shadow.intent.ShadowIntentStore
 import com.ichi2.anki.shadow.intent.resolveStepDeck
@@ -577,7 +576,7 @@ class ShadowIntentActivity : AnkiActivity() {
         customForceFullRebuild = spec.steps.map { it.forceFullRebuild }
         ShadowLog.i(
             ShadowLog.TAG,
-            "custom:start sequence=${spec.sequence} mode=${spec.mode} repeat=${spec.repeat} steps=${spec.steps.size}",
+            "custom:start sequence=${spec.sequence} repeat=${spec.repeat} steps=${spec.steps.size}",
         )
         startCustomRound()
     }
@@ -597,27 +596,6 @@ class ShadowIntentActivity : AnkiActivity() {
     private suspend fun startNextCustomReview() {
         val spec = customSpec ?: return finish()
         if (customDecks.isEmpty() || customPlan.isEmpty()) return finish()
-
-        if (spec.mode == ShadowIntentMode.INTERLEAVED) {
-            repeat(customDecks.size) { offset ->
-                val index = (customStepIndex + offset) % customDecks.size
-                if (customRemaining[index] <= 0) return@repeat
-                val deckId = customDecks[index]
-                if (deckId == null ||
-                    !sequenceUi.isUsable(deckId, customForceFullRebuild.getOrElse(index) { false })
-                ) {
-                    customRemaining[index] = 0
-                    return@repeat
-                }
-                customStepIndex = index
-                customFullStep = false
-                customRoundHadProgress = true
-                startReview(Phase.CUSTOM, deckId, oneCard = true)
-                return
-            }
-            finishCustomRound()
-            return
-        }
 
         while (customStepIndex < customDecks.size) {
             val index = customStepIndex
@@ -659,13 +637,12 @@ class ShadowIntentActivity : AnkiActivity() {
         resultCode: Int,
         data: Intent?,
     ) {
-        val spec = customSpec ?: return finish()
-        if (customStepIndex !in customRemaining.indices) return finish()
+        if (customSpec == null || customStepIndex !in customRemaining.indices) return finish()
         if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
             ShadowLog.i(ShadowLog.TAG, "custom:noMore step=$customStepIndex deck=$activeDeckId")
             markActiveUnavailable()
             customRemaining[customStepIndex] = 0
-            advanceCustomStep(spec)
+            advanceCustomStep()
             return
         }
         val answeredCardId = data?.getLongExtra(Reviewer.EXTRA_ANSWERED_CARD_ID, 0L) ?: 0L
@@ -678,13 +655,11 @@ class ShadowIntentActivity : AnkiActivity() {
         } else {
             customRemaining[customStepIndex] = (customRemaining[customStepIndex] - 1).coerceAtLeast(0)
         }
-        advanceCustomStep(spec)
+        advanceCustomStep()
     }
 
-    private fun advanceCustomStep(spec: ShadowIntentSpec) {
-        if (spec.mode == ShadowIntentMode.INTERLEAVED) {
-            customStepIndex = (customStepIndex + 1) % customDecks.size
-        } else if (customRemaining[customStepIndex] <= 0) {
+    private fun advanceCustomStep() {
+        if (customRemaining[customStepIndex] <= 0) {
             customStepIndex++
         }
         launchCatchingTask { startNextCustomReview() }

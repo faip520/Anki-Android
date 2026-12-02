@@ -6,7 +6,6 @@
 package com.ichi2.anki.shadow
 
 import com.ichi2.anki.shadow.intent.ShadowIntentDefaults
-import com.ichi2.anki.shadow.intent.ShadowIntentMode
 import com.ichi2.anki.shadow.intent.ShadowSequenceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,9 +26,6 @@ class ShadowIntentConfigTest {
                 assertTrue(it.count >= 0)
                 assertEquals(false, it.forceFullRebuild)
             }
-            if (spec.mode == ShadowIntentMode.INTERLEAVED) {
-                assertTrue(spec.steps.none { it.count == 0 })
-            }
         }
     }
 
@@ -43,7 +39,6 @@ class ShadowIntentConfigTest {
             assertEquals(decks, spec.steps.map { it.deckRef })
             assertEquals(listOf(3, 1), spec.steps.map { it.count })
             assertTrue(spec.repeat)
-            assertEquals(ShadowIntentMode.SEQUENTIAL, spec.mode)
         }
     }
 
@@ -53,7 +48,6 @@ class ShadowIntentConfigTest {
         assertEquals(ShadowSequenceCatalog.MORNING_DECKS, spec.steps.map { it.deckRef })
         assertEquals(ShadowSequenceCatalog.MORNING_CARD_LIMITS, spec.steps.map { it.count })
         assertEquals(false, spec.repeat)
-        assertEquals(ShadowIntentMode.SEQUENTIAL, spec.mode)
     }
 
     @Test
@@ -94,7 +88,6 @@ class ShadowIntentConfigTest {
         val spec = specs.first { it.sequence == ShadowSequenceCatalog.MIXED_DECKS_CYCLE }
         assertEquals(ShadowSequenceCatalog.MIXED_DECKS, spec.steps.map { it.deckRef })
         assertTrue(spec.steps.all { it.count == 1 })
-        assertEquals(ShadowIntentMode.INTERLEAVED, spec.mode)
         assertTrue(spec.repeat)
     }
 }

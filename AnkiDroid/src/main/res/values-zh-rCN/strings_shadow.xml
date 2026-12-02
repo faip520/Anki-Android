@@ -96,9 +96,6 @@ Computer Common
     <string name="shadow_intent_editor_sequence">Sequence（小写字母、数字、下划线）</string>
     <string name="shadow_intent_editor_name">显示名称</string>
     <string name="shadow_intent_editor_new_name">新意图</string>
-    <string name="shadow_intent_editor_mode">模式</string>
-    <string name="shadow_intent_editor_sequential">顺序</string>
-    <string name="shadow_intent_editor_interleaved">交叉</string>
     <string name="shadow_intent_editor_repeat">反复循环，直到牌组都没有卡</string>
     <string name="shadow_intent_editor_once">只跑一轮</string>
     <string name="shadow_intent_editor_steps">牌组</string>
@@ -114,7 +111,6 @@ Computer Common
     <string name="shadow_intent_editor_invalid_sequence">Sequence 格式错误或重复。</string>
     <string name="shadow_intent_editor_duplicate_sequence">这个 sequence 已经被使用。</string>
     <string name="shadow_intent_editor_invalid_steps">请填写名称并至少选择一个牌组。</string>
-    <string name="shadow_intent_editor_interleaved_all">交叉模式不能用“全部”，请填写具体张数。</string>
     <string name="shadow_intent_editor_no_decks">没有可用牌组。</string>
     <string name="shadow_intent_editor_auto_child_resolved">自动：%1$s 的第一个子卡组 → %2$s</string>
     <string name="shadow_intent_editor_auto_filtered_resolved">自动：%1$s 的第一个筛选子卡组 → %2$s</string>

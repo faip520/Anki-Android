@@ -178,9 +178,6 @@ Clear the saved progress?</string>
     <string name="shadow_intent_editor_sequence">Sequence ID (lowercase letters, digits, underscore)</string>
     <string name="shadow_intent_editor_name">Display name</string>
     <string name="shadow_intent_editor_new_name">New intent</string>
-    <string name="shadow_intent_editor_mode">Mode</string>
-    <string name="shadow_intent_editor_sequential">Sequential</string>
-    <string name="shadow_intent_editor_interleaved">Interleaved</string>
     <string name="shadow_intent_editor_repeat">Repeats until decks are exhausted</string>
     <string name="shadow_intent_editor_once">One round</string>
     <string name="shadow_intent_editor_steps">Decks</string>
@@ -196,7 +193,6 @@ Clear the saved progress?</string>
     <string name="shadow_intent_editor_invalid_sequence">Sequence ID is invalid or duplicated.</string>
     <string name="shadow_intent_editor_duplicate_sequence">This sequence ID is already used.</string>
     <string name="shadow_intent_editor_invalid_steps">Add a title and at least one deck.</string>
-    <string name="shadow_intent_editor_interleaved_all">Interleaved mode cannot use “All”; use a card count.</string>
     <string name="shadow_intent_editor_no_decks">No decks are available.</string>
     <string name="shadow_intent_editor_auto_child_resolved">Auto: first child of %1$s → %2$s</string>
     <string name="shadow_intent_editor_auto_filtered_resolved">Auto: first filtered child of %1$s → %2$s</string>
