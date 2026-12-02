@@ -334,12 +334,6 @@
             android:theme="@style/Theme.AppCompat.Transparent.NoActionBar"
             />
         <activity
-            android:name=".shadow.intent.ShadowIntentCatalogActivity"
-            android:label="@string/shadow_intent_catalog_title"
-            android:exported="false"
-            android:parentActivityName=".shadow.RandomRoundsActivity"
-            android:configChanges="keyboardHidden|orientation|screenSize" />
-        <activity
             android:name="com.ichi2.anki.StudyOptionsActivity"
             android:exported="false"
             android:configChanges="keyboardHidden|screenSize"

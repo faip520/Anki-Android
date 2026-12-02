@@ -32,7 +32,6 @@ import com.ichi2.anki.Reviewer
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
-import com.ichi2.anki.shadow.intent.ShadowIntentCatalogActivity
 import com.ichi2.anki.shadow.intent.ShadowIntentEditorActivity
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -103,13 +102,6 @@ class RandomRoundsActivity : AnkiActivity() {
                 text = getString(R.string.shadow_import_rounds)
                 setOnClickListener { importExistingDecks() }
             }
-        val intentButton =
-            Button(this).apply {
-                text = getString(R.string.shadow_intent_catalog_button)
-                setOnClickListener {
-                    startActivity(Intent(this@RandomRoundsActivity, ShadowIntentCatalogActivity::class.java))
-                }
-            }
         val logButton =
             Button(this).apply {
                 text = getString(R.string.shadow_log_button)
@@ -144,7 +136,6 @@ class RandomRoundsActivity : AnkiActivity() {
         root.addView(subtitle)
         root.addView(newButton)
         root.addView(importButton)
-        root.addView(intentButton)
         root.addView(editorButton)
         root.addView(logButton)
         root.addView(listContainer)
