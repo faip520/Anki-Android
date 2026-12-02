@@ -23,7 +23,10 @@ class ShadowIntentConfigTest {
             assertTrue(spec.sequence.matches(Regex("[a-z][a-z0-9_]*")))
             assertTrue(spec.title.isNotBlank())
             assertTrue(spec.steps.isNotEmpty())
-            spec.steps.forEach { assertTrue(it.count >= 0) }
+            spec.steps.forEach {
+                assertTrue(it.count >= 0)
+                assertEquals(false, it.forceFullRebuild)
+            }
             if (spec.mode == ShadowIntentMode.INTERLEAVED) {
                 assertTrue(spec.steps.none { it.count == 0 })
             }

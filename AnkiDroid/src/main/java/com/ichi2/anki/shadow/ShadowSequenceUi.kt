@@ -132,13 +132,20 @@ class ShadowSequenceUi(
         }
 
     /** Prepare a deck once for this intent run, including conflict reclamation. */
-    suspend fun prepare(deckId: DeckId): Boolean {
+    suspend fun prepare(
+        deckId: DeckId,
+        forceFullRebuild: Boolean = false,
+    ): Boolean {
         if (deckId in unavailable) return false
         if (deckId in prepared) return true
         prepared += deckId
         val ready =
             if (withCol { decks.isFiltered(deckId) }) {
-                ShadowRoundUi.prepareFilteredDeckForReview(activity, deckId)
+                ShadowRoundUi.prepareFilteredDeckForReview(
+                    activity,
+                    deckId,
+                    forceFullRebuild = forceFullRebuild,
+                )
             } else {
                 ShadowRoundUi.prepareNormalDeckForReview(activity, deckId)
                 normalDeckAvailable(deckId)
@@ -160,7 +167,10 @@ class ShadowSequenceUi(
         return available
     }
 
-    suspend fun isUsable(deckId: DeckId): Boolean = prepare(deckId) && hasCards(deckId)
+    suspend fun isUsable(
+        deckId: DeckId,
+        forceFullRebuild: Boolean = false,
+    ): Boolean = prepare(deckId, forceFullRebuild) && hasCards(deckId)
 
     fun markUnavailable(deckId: DeckId) {
         unavailable += deckId

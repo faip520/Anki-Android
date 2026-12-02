@@ -185,7 +185,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         val rows = mutableListOf<StepRow>()
 
         fun addRow(step: ShadowIntentStep?) {
-            val row = StepRow(this, step?.deckRef ?: "", step?.count ?: 1)
+            val row = StepRow(this, step?.deckRef ?: "", step?.count ?: 1, step?.forceFullRebuild ?: false)
             rows += row
             stepsContainer.addView(row.view)
         }
@@ -214,7 +214,9 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             .setPositiveButton(R.string.shadow_save) { _, _ ->
                 val newSteps =
                     rows.mapNotNull { row ->
-                        row.deckRef.takeIf { it.isNotBlank() }?.let { ShadowIntentStep(it, row.count()) }
+                        row.deckRef.takeIf { it.isNotBlank() }?.let {
+                            ShadowIntentStep(it, row.count(), row.forceFullRebuild())
+                        }
                     }
                 val newSpec =
                     ShadowIntentSpec(
@@ -314,7 +316,15 @@ class ShadowIntentEditorActivity : AnkiActivity() {
 
     private fun stepsSummary(steps: List<ShadowIntentStep>): String =
         steps.joinToString("  →  ") { step ->
-            "${deckLabel(step.deckRef)} × ${if (step.count == 0) getString(R.string.shadow_intent_editor_all) else step.count}"
+            "${deckLabel(
+                step.deckRef,
+            )} × ${if (step.count == 0) {
+                getString(
+                    R.string.shadow_intent_editor_all,
+                )
+            } else {
+                step.count
+            }}${if (step.forceFullRebuild) " · ${getString(R.string.shadow_intent_editor_full_rebuild)}" else ""}"
         }
 
     private fun toast(message: Int) {
@@ -327,6 +337,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         private val context: android.content.Context,
         var deckRef: String,
         initialCount: Int,
+        initialForceFullRebuild: Boolean,
     ) {
         val view = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         private val deckButton =
@@ -347,11 +358,17 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                 setText(initialCount.toString())
                 if (initialCount == 0) hint = getString(R.string.shadow_intent_editor_all)
             }
+        private val forceRebuildCheck =
+            CheckBox(context).apply {
+                text = getString(R.string.shadow_intent_editor_full_rebuild)
+                isChecked = initialForceFullRebuild
+            }
 
         init {
             refreshDynamicLabel()
             view.addView(deckButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             view.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
+            view.addView(forceRebuildCheck)
             view.addView(
                 Button(context).apply {
                     text = "−"
@@ -388,6 +405,8 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         }
 
         fun count(): Int = count.text.toString().toIntOrNull() ?: 1
+
+        fun forceFullRebuild(): Boolean = forceRebuildCheck.isChecked
     }
 
     private fun pickDeck(onPick: (ShadowDeckChoice) -> Unit) {

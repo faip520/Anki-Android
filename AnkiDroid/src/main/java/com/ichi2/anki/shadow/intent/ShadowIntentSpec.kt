@@ -22,6 +22,8 @@ data class ShadowIntentStep(
     val deckRef: String,
     /** Number of cards per round; 0 means the whole deck once. */
     val count: Int = 1,
+    /** Rebuild from the original search the first time this deck is used in the run. */
+    val forceFullRebuild: Boolean = false,
 )
 
 @Serializable

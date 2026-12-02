@@ -96,7 +96,8 @@
 - `title`：显示名称
 - `repeat`：只跑一轮，或循环到所有卡组都不可用
 - `mode`：`SEQUENTIAL` 顺序，`INTERLEAVED` 交叉
-- `steps`：卡组引用 + 每轮张数；`0` 表示整组复习一次
+- `steps`：卡组引用 + 每轮张数 + `forceFullRebuild`；`0` 表示整组复习一次
+- `forceFullRebuild=true`：本次进入意图后首次轮到该牌组时，用原始搜索完整重建筛选卡组；普通卡组忽略该选项
 - 动态卡组引用：
   - `@first_child:父卡组`：父卡组下第一个直接子卡组
   - `@first_filtered_child:父卡组`：父卡组下第一个直接筛选子卡组

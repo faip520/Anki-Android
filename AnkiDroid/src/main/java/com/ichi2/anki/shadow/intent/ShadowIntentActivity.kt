@@ -73,6 +73,7 @@ class ShadowIntentActivity : AnkiActivity() {
     private var customSpec: ShadowIntentSpec? = null
     private var customDecks: List<DeckId?> = emptyList()
     private var customPlan: List<Int> = emptyList()
+    private var customForceFullRebuild: List<Boolean> = emptyList()
     private var customRemaining: MutableList<Int> = mutableListOf()
     private var customStepIndex = 0
     private var customFullStep = false
@@ -212,6 +213,7 @@ class ShadowIntentActivity : AnkiActivity() {
         customSpec = null
         customDecks = emptyList()
         customPlan = emptyList()
+        customForceFullRebuild = emptyList()
         customRemaining = mutableListOf()
         customStepIndex = 0
         customFullStep = false
@@ -572,6 +574,7 @@ class ShadowIntentActivity : AnkiActivity() {
         customSpec = spec
         customDecks = spec.steps.map { sequenceUi.resolveStepDeck(it.deckRef) }
         customPlan = spec.steps.map { it.count.coerceAtLeast(0) }
+        customForceFullRebuild = spec.steps.map { it.forceFullRebuild }
         ShadowLog.i(
             ShadowLog.TAG,
             "custom:start sequence=${spec.sequence} mode=${spec.mode} repeat=${spec.repeat} steps=${spec.steps.size}",
@@ -600,7 +603,9 @@ class ShadowIntentActivity : AnkiActivity() {
                 val index = (customStepIndex + offset) % customDecks.size
                 if (customRemaining[index] <= 0) return@repeat
                 val deckId = customDecks[index]
-                if (deckId == null || !sequenceUi.isUsable(deckId)) {
+                if (deckId == null ||
+                    !sequenceUi.isUsable(deckId, customForceFullRebuild.getOrElse(index) { false })
+                ) {
                     customRemaining[index] = 0
                     return@repeat
                 }
@@ -622,7 +627,9 @@ class ShadowIntentActivity : AnkiActivity() {
                 continue
             }
             val deckId = customDecks[index]
-            if (deckId == null || !sequenceUi.isUsable(deckId)) {
+            if (deckId == null ||
+                !sequenceUi.isUsable(deckId, customForceFullRebuild.getOrElse(index) { false })
+            ) {
                 customRemaining[index] = 0
                 customStepIndex++
                 continue
