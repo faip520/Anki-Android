@@ -10,7 +10,7 @@ object TextCleaner {
     // A letter-hash-letter run (e.g. G#B, C#m7) is one token. Keep this
     // alternative before the shorter letter-hash form so G#B is not split.
     private val specialToken =
-        Regex("(?:[A-Za-z]+#+[A-Za-z0-9]+|[A-Za-z]+#+|#+[A-Za-z]+#*|#+|!{2,})")
+        Regex("(?:(?:[A-Za-z]+#+)+[A-Za-z0-9]*|[A-Za-z]+#+[A-Za-z0-9]+|[A-Za-z]+#+|#+[A-Za-z]+#*|#+|!{2,})")
     private val numberToken = Regex("\\d+(?:[.,/\\-]\\d+)*[A-Za-z%]*")
     private val englishToken = Regex("[A-Za-z]+")
 

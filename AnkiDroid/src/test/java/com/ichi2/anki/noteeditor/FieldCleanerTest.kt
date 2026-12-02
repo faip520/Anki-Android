@@ -43,6 +43,9 @@ class FieldCleanerTest {
         assertEquals("G#B 好", clean("G#B好").text)
         assertEquals("G#B", clean("G#B").text)
         assertEquals("G#B 测试", clean("G#B测试").text)
+        assertEquals("是 C#D# 好", clean("是C#D#好").text)
+        assertEquals("C#D#", clean("C#D#").text)
+        assertEquals("C#D# 测试", clean("C#D#测试").text)
     }
 
     @Test

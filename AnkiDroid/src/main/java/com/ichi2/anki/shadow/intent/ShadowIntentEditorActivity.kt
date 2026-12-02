@@ -305,9 +305,14 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         initialCount: Int,
         initialForceFullRebuild: Boolean,
     ) {
-        val view = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val view =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 6.dp(), 0, 6.dp())
+            }
         private val deckButton =
             Button(context).apply {
+                isAllCaps = false
                 text = if (deckRef.isBlank()) getString(R.string.shadow_intent_editor_pick_deck) else deckLabel(deckRef)
                 setOnClickListener {
                     pickDeck { choice ->
@@ -332,18 +337,31 @@ class ShadowIntentEditorActivity : AnkiActivity() {
 
         init {
             refreshDynamicLabel()
-            view.addView(deckButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            view.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
-            view.addView(forceRebuildCheck)
             view.addView(
+                deckButton,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
+            val controls =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+            controls.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
+            controls.addView(
+                forceRebuildCheck,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            controls.addView(
                 Button(context).apply {
                     text = "−"
+                    isAllCaps = false
                     setOnClickListener {
                         view.visibility = View.GONE
                         deckRef = ""
                     }
                 },
             )
+            view.addView(controls)
         }
 
         private fun refreshDynamicLabel() {
