@@ -17,6 +17,10 @@ data class ShadowIntentStep(
     val deckRef: String = "",
     /** Persisted stable deck id; preferred whenever non-zero. */
     val deckId: Long = 0L,
+    /** Persisted parent deck id for a dynamic first-child selector. */
+    val parentDeckId: Long = 0L,
+    /** Empty for a fixed deck; otherwise FIRST_CHILD or FIRST_FILTERED_CHILD. */
+    val dynamicKind: String = "",
     /** Number of cards per round; 0 means the whole deck once. */
     val count: Int = 1,
     /** Rebuild from the original search the first time this deck is used in the run. */
@@ -34,6 +38,8 @@ data class ShadowIntentSpec(
 object ShadowIntentDefaults {
     const val FIRST_CHILD_PREFIX = "@first_child:"
     const val FIRST_FILTERED_CHILD_PREFIX = "@first_filtered_child:"
+    const val DYNAMIC_FIRST_CHILD = "first_child"
+    const val DYNAMIC_FIRST_FILTERED_CHILD = "first_filtered_child"
 
     fun specs(): List<ShadowIntentSpec> =
         listOf(
@@ -206,19 +212,33 @@ object ShadowIntentMaterializer {
         spec.copy(
             steps =
                 spec.steps.map { step ->
-                    if (step.deckId != 0L ||
-                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) ||
-                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
-                    ) {
-                        step
-                    } else {
-                        sequenceUi.resolveDeck(step.deckRef)?.let { id ->
-                            step.copy(deckRef = "", deckId = id)
-                        } ?: step
+                    when {
+                        step.deckId != 0L || step.parentDeckId != 0L -> step
+                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX) -> {
+                            val parent = step.deckRef.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
+                            sequenceUi.resolveDeck(parent)?.let { id ->
+                                step.copy(deckRef = "", parentDeckId = id, dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD)
+                            } ?: step
+                        }
+                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) -> {
+                            val parent = step.deckRef.removePrefix(ShadowIntentDefaults.FIRST_CHILD_PREFIX)
+                            sequenceUi.resolveDeck(parent)?.let { id ->
+                                step.copy(deckRef = "", parentDeckId = id, dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_CHILD)
+                            } ?: step
+                        }
+                        else -> sequenceUi.resolveDeck(step.deckRef)?.let { id -> step.copy(deckRef = "", deckId = id) } ?: step
                     }
                 },
         )
 }
 
 suspend fun ShadowSequenceUi.resolveStepDeck(step: ShadowIntentStep): Long? =
-    if (step.deckId != 0L) step.deckId else resolveStepDeck(step.deckRef)
+    when {
+        step.deckId != 0L -> step.deckId
+        step.parentDeckId != 0L ->
+            resolveFirstChildById(
+                step.parentDeckId,
+                filteredOnly = step.dynamicKind == ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD,
+            )
+        else -> resolveStepDeck(step.deckRef)
+    }

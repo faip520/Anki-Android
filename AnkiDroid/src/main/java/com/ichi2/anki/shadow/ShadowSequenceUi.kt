@@ -21,6 +21,8 @@ data class ShadowDeckChoice(
     val filteredOnly: Boolean,
     val resolvedName: String?,
     val deckId: Long = 0L,
+    val parentDeckId: Long = 0L,
+    val dynamicKind: String = "",
 )
 
 /**
@@ -65,10 +67,18 @@ class ShadowSequenceUi(
     suspend fun resolveFirstChild(
         parentName: String,
         filteredOnly: Boolean,
+    ): DeckId? {
+        val parentId = withCol { decks.byName(parentName)?.id } ?: return null
+        return resolveFirstChildById(parentId, filteredOnly)
+    }
+
+    suspend fun resolveFirstChildById(
+        parentDeckId: DeckId,
+        filteredOnly: Boolean,
     ): DeckId? =
         withCol {
-            val parent = decks.byName(parentName) ?: return@withCol null
-            val prefix = "$parentName::"
+            val parent = decks.getLegacy(parentDeckId) ?: return@withCol null
+            val prefix = "${parent.name}::"
             decks
                 .deckAndChildNameIds(parent.id)
                 .firstOrNull { (name, id) ->
@@ -126,6 +136,8 @@ class ShadowSequenceUi(
                             parentName = parentName,
                             filteredOnly = false,
                             resolvedName = name,
+                            parentDeckId = parentId,
+                            dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_CHILD,
                         )
                 }
                 children.firstOrNull { (_, id) -> decks.isFiltered(id) }?.let { (name, _) ->
@@ -135,6 +147,8 @@ class ShadowSequenceUi(
                             parentName = parentName,
                             filteredOnly = true,
                             resolvedName = name,
+                            parentDeckId = parentId,
+                            dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD,
                         )
                 }
             }

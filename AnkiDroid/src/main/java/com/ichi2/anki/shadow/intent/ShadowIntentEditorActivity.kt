@@ -229,8 +229,10 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                             null
                         } else {
                             ShadowIntentStep(
-                                deckRef = if (row.deckId == 0L) row.deckRef else "",
+                                deckRef = if (row.deckId == 0L && row.parentDeckId == 0L) row.deckRef else "",
                                 deckId = row.deckId,
+                                parentDeckId = row.parentDeckId,
+                                dynamicKind = row.dynamicKind,
                                 count = row.count(),
                                 forceFullRebuild = row.forceFullRebuild(),
                             )
@@ -319,10 +321,19 @@ class ShadowIntentEditorActivity : AnkiActivity() {
     private fun stepsSummary(steps: List<ShadowIntentStep>): String =
         steps.joinToString("  →  ") { step ->
             val name =
-                if (step.deckId != 0L) {
-                    deckNames[step.deckId] ?: "Deck ${step.deckId}"
-                } else {
-                    deckLabel(step.deckRef)
+                when {
+                    step.deckId != 0L -> deckNames[step.deckId] ?: "Deck ${step.deckId}"
+                    step.parentDeckId != 0L ->
+                        getString(
+                            if (step.dynamicKind == ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD) {
+                                R.string.shadow_intent_editor_auto_filtered_resolved
+                            } else {
+                                R.string.shadow_intent_editor_auto_child_resolved
+                            },
+                            deckNames[step.parentDeckId] ?: "Deck ${step.parentDeckId}",
+                            "…",
+                        )
+                    else -> deckLabel(step.deckRef)
                 }
             "$name × ${if (step.count == 0) {
                 getString(
@@ -345,6 +356,8 @@ class ShadowIntentEditorActivity : AnkiActivity() {
     ) {
         var deckRef: String = step?.deckRef ?: ""
         var deckId: Long = step?.deckId ?: 0L
+        var parentDeckId: Long = step?.parentDeckId ?: 0L
+        var dynamicKind: String = step?.dynamicKind ?: ""
         private val initialCount = step?.count ?: 1
         private val initialForceFullRebuild = step?.forceFullRebuild ?: false
 
@@ -369,7 +382,9 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                 setOnClickListener {
                     pickDeck { choice ->
                         deckId = choice.deckId
-                        deckRef = if (choice.deckId == 0L) choice.ref else ""
+                        parentDeckId = choice.parentDeckId
+                        dynamicKind = choice.dynamicKind
+                        deckRef = if (choice.deckId == 0L && choice.parentDeckId == 0L) choice.ref else ""
                         text = choice.resolvedName ?: choice.ref
                         refreshName()
                     }
@@ -412,6 +427,8 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                         view.visibility = View.GONE
                         deckRef = ""
                         deckId = 0L
+                        parentDeckId = 0L
+                        dynamicKind = ""
                     }
                 },
             )
@@ -429,6 +446,28 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                         deckNames[deckId] = it
                         deckButton.text = it
                     }
+                }
+                return
+            }
+            if (parentDeckId != 0L) {
+                launchCatchingTask {
+                    val parentName = sequenceUi.deckName(parentDeckId) ?: "Deck $parentDeckId"
+                    val resolved =
+                        sequenceUi
+                            .resolveFirstChildById(
+                                parentDeckId,
+                                filteredOnly = dynamicKind == ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD,
+                            )?.let { sequenceUi.deckName(it) } ?: return@launchCatchingTask
+                    deckButton.text =
+                        getString(
+                            if (dynamicKind == ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD) {
+                                R.string.shadow_intent_editor_auto_filtered_resolved
+                            } else {
+                                R.string.shadow_intent_editor_auto_child_resolved
+                            },
+                            parentName,
+                            resolved,
+                        )
                 }
                 return
             }
