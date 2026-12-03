@@ -92,7 +92,8 @@ class ShadowContractTest {
     @Test
     fun `configured intents are loaded from the spec store`() {
         val intent = source("shadow/intent/ShadowIntentActivity.kt")
-        assertTrue(intent.contains("ShadowIntentStore(this).find"))
+        assertTrue(intent.contains("ShadowIntentStore(this)"))
+        assertTrue(intent.contains("ShadowIntentMaterializer.materialize"))
         assertTrue(intent.contains("startConfiguredSequence(spec)"))
         assertTrue(intent.contains("Phase.CUSTOM"))
     }

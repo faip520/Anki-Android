@@ -66,4 +66,5 @@
     <string name="shadow_intent_editor_auto_child_resolved">自动：%1$s 的第一个子卡组 → %2$s</string>
     <string name="shadow_intent_editor_auto_filtered_resolved">自动：%1$s 的第一个筛选子卡组 → %2$s</string>
     <string name="shadow_intent_editor_full_rebuild">完整重建</string>
+    <string name="shadow_intent_editor_test">测试</string>
 </resources>

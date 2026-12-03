@@ -5,6 +5,7 @@
 
 package com.ichi2.anki.shadow.intent
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -29,6 +30,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
     private lateinit var store: ShadowIntentStore
     private lateinit var sequenceUi: ShadowSequenceUi
     private lateinit var listContainer: LinearLayout
+    private val deckNames = mutableMapOf<Long, String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +43,20 @@ class ShadowIntentEditorActivity : AnkiActivity() {
 
     override fun onResume() {
         super.onResume()
-        render()
+        loadAndRender()
+    }
+
+    private fun loadAndRender() {
+        launchCatchingTask {
+            val materialized =
+                store.load().map { spec ->
+                    ShadowIntentMaterializer.materialize(spec, sequenceUi)
+                }
+            if (materialized != store.load()) store.save(materialized)
+            deckNames.clear()
+            deckNames.putAll(sequenceUi.allDeckNames())
+            render(materialized)
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -79,9 +94,8 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         return ScrollView(this).apply { addView(root) }
     }
 
-    private fun render() {
+    private fun render(specs: List<ShadowIntentSpec>) {
         listContainer.removeAllViews()
-        val specs = store.load()
         if (specs.isEmpty()) {
             listContainer.addView(TextView(this).apply { text = getString(R.string.shadow_intent_editor_empty) })
             return
@@ -124,6 +138,12 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                 }
             buttons.addView(
                 Button(this).apply {
+                    text = getString(R.string.shadow_intent_editor_test)
+                    setOnClickListener { testIntent(spec) }
+                },
+            )
+            buttons.addView(
+                Button(this).apply {
                     text = getString(R.string.shadow_edit)
                     setOnClickListener { editSpec(spec) }
                 },
@@ -137,6 +157,15 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             card.addView(buttons)
             listContainer.addView(card)
         }
+    }
+
+    private fun testIntent(spec: ShadowIntentSpec) {
+        val intent =
+            Intent(this, ShadowIntentActivity::class.java).apply {
+                action = ShadowIntentActivity.ACTION_RUN_SEQUENCE
+                putExtra(ShadowIntentActivity.EXTRA_SEQUENCE, spec.sequence)
+            }
+        startActivity(intent)
     }
 
     private fun editSpec(existing: ShadowIntentSpec?) {
@@ -169,7 +198,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         val rows = mutableListOf<StepRow>()
 
         fun addRow(step: ShadowIntentStep?) {
-            val row = StepRow(this, step?.deckRef ?: "", step?.count ?: 1, step?.forceFullRebuild ?: false)
+            val row = StepRow(this, step)
             rows += row
             stepsContainer.addView(row.view)
         }
@@ -196,8 +225,15 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             .setPositiveButton(R.string.shadow_save) { _, _ ->
                 val newSteps =
                     rows.mapNotNull { row ->
-                        row.deckRef.takeIf { it.isNotBlank() }?.let {
-                            ShadowIntentStep(it, row.count(), row.forceFullRebuild())
+                        if (row.deckRef.isBlank() && row.deckId == 0L) {
+                            null
+                        } else {
+                            ShadowIntentStep(
+                                deckRef = if (row.deckId == 0L) row.deckRef else "",
+                                deckId = row.deckId,
+                                count = row.count(),
+                                forceFullRebuild = row.forceFullRebuild(),
+                            )
                         }
                     }
                 val newSpec =
@@ -233,7 +269,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             return
         }
         store.upsert(spec, existing?.sequence)
-        render()
+        loadAndRender()
     }
 
     private fun confirmDelete(spec: ShadowIntentSpec) {
@@ -242,7 +278,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             .setMessage(getString(R.string.shadow_intent_editor_confirm_delete, spec.sequence))
             .setPositiveButton(R.string.shadow_delete) { _, _ ->
                 store.delete(spec.sequence)
-                render()
+                loadAndRender()
             }.setNegativeButton(R.string.shadow_cancel, null)
             .show()
     }
@@ -253,7 +289,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             .setMessage(R.string.shadow_intent_editor_confirm_reset)
             .setPositiveButton(R.string.shadow_intent_editor_reset) { _, _ ->
                 store.resetDefaults()
-                render()
+                loadAndRender()
             }.setNegativeButton(R.string.shadow_cancel, null)
             .show()
     }
@@ -282,9 +318,13 @@ class ShadowIntentEditorActivity : AnkiActivity() {
 
     private fun stepsSummary(steps: List<ShadowIntentStep>): String =
         steps.joinToString("  →  ") { step ->
-            "${deckLabel(
-                step.deckRef,
-            )} × ${if (step.count == 0) {
+            val name =
+                if (step.deckId != 0L) {
+                    deckNames[step.deckId] ?: "Deck ${step.deckId}"
+                } else {
+                    deckLabel(step.deckRef)
+                }
+            "$name × ${if (step.count == 0) {
                 getString(
                     R.string.shadow_intent_editor_all,
                 )
@@ -301,10 +341,13 @@ class ShadowIntentEditorActivity : AnkiActivity() {
 
     private inner class StepRow(
         private val context: android.content.Context,
-        var deckRef: String,
-        initialCount: Int,
-        initialForceFullRebuild: Boolean,
+        step: ShadowIntentStep?,
     ) {
+        var deckRef: String = step?.deckRef ?: ""
+        var deckId: Long = step?.deckId ?: 0L
+        private val initialCount = step?.count ?: 1
+        private val initialForceFullRebuild = step?.forceFullRebuild ?: false
+
         val view =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -313,12 +356,22 @@ class ShadowIntentEditorActivity : AnkiActivity() {
         private val deckButton =
             Button(context).apply {
                 isAllCaps = false
-                text = if (deckRef.isBlank()) getString(R.string.shadow_intent_editor_pick_deck) else deckLabel(deckRef)
+                text =
+                    if (deckId !=
+                        0L
+                    ) {
+                        deckNames[deckId] ?: "Deck $deckId"
+                    } else if (deckRef.isBlank()) {
+                        getString(R.string.shadow_intent_editor_pick_deck)
+                    } else {
+                        deckLabel(deckRef)
+                    }
                 setOnClickListener {
                     pickDeck { choice ->
-                        deckRef = choice.ref
+                        deckId = choice.deckId
+                        deckRef = if (choice.deckId == 0L) choice.ref else ""
                         text = choice.resolvedName ?: choice.ref
-                        refreshDynamicLabel()
+                        refreshName()
                     }
                 }
             }
@@ -336,7 +389,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             }
 
         init {
-            refreshDynamicLabel()
+            refreshName()
             view.addView(
                 deckButton,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
@@ -358,13 +411,27 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                     setOnClickListener {
                         view.visibility = View.GONE
                         deckRef = ""
+                        deckId = 0L
                     }
                 },
             )
             view.addView(controls)
         }
 
-        private fun refreshDynamicLabel() {
+        private fun refreshName() {
+            if (deckId != 0L) {
+                deckNames[deckId]?.let {
+                    deckButton.text = it
+                    return
+                }
+                launchCatchingTask {
+                    sequenceUi.deckName(deckId)?.let {
+                        deckNames[deckId] = it
+                        deckButton.text = it
+                    }
+                }
+                return
+            }
             if (!deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) &&
                 !deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
             ) {
@@ -372,8 +439,7 @@ class ShadowIntentEditorActivity : AnkiActivity() {
             }
             launchCatchingTask {
                 val resolved = sequenceUi.resolveStepDeckName(deckRef) ?: return@launchCatchingTask
-                val parent =
-                    deckRef.substringAfter(':')
+                val parent = deckRef.substringAfter(':')
                 val filtered = deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
                 deckButton.text =
                     getString(

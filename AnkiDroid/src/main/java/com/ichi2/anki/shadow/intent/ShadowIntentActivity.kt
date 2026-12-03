@@ -18,6 +18,7 @@ import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.shadow.ShadowLog
 import com.ichi2.anki.shadow.ShadowSequenceUi
+import com.ichi2.anki.shadow.intent.ShadowIntentMaterializer
 import com.ichi2.anki.shadow.intent.ShadowIntentSpec
 import com.ichi2.anki.shadow.intent.ShadowIntentStore
 import com.ichi2.anki.shadow.intent.resolveStepDeck
@@ -148,13 +149,14 @@ class ShadowIntentActivity : AnkiActivity() {
     private fun handleSequence(intent: Intent?) {
         val requestedSequence = intent?.getStringExtra(EXTRA_SEQUENCE)
         ShadowLog.i(ShadowLog.TAG, "handleSequence action=${intent?.action} sequence=$requestedSequence")
-        val spec =
+        val store = ShadowIntentStore(this)
+        val rawSpec =
             if (intent?.action == ACTION_RUN_SEQUENCE && requestedSequence != null) {
-                ShadowIntentStore(this).find(requestedSequence)
+                store.find(requestedSequence)
             } else {
                 null
             }
-        if (spec == null) {
+        if (rawSpec == null) {
             ShadowLog.w(ShadowLog.TAG, "Unknown sequence=$requestedSequence")
             fail(R.string.shadow_intent_unknown)
             return
@@ -165,6 +167,10 @@ class ShadowIntentActivity : AnkiActivity() {
         sequenceJob =
             launchCatchingTask {
                 try {
+                    val spec = ShadowIntentMaterializer.materialize(rawSpec, sequenceUi)
+                    if (spec != rawSpec) {
+                        store.upsert(spec, rawSpec.sequence)
+                    }
                     startConfiguredSequence(spec)
                 } catch (e: Exception) {
                     Timber.e(e, "Shadow sequence failed")
@@ -571,7 +577,7 @@ class ShadowIntentActivity : AnkiActivity() {
             return
         }
         customSpec = spec
-        customDecks = spec.steps.map { sequenceUi.resolveStepDeck(it.deckRef) }
+        customDecks = spec.steps.map { sequenceUi.resolveStepDeck(it) }
         customPlan = spec.steps.map { it.count.coerceAtLeast(0) }
         customForceFullRebuild = spec.steps.map { it.forceFullRebuild }
         ShadowLog.i(

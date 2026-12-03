@@ -20,6 +20,7 @@ data class ShadowDeckChoice(
     val parentName: String?,
     val filteredOnly: Boolean,
     val resolvedName: String?,
+    val deckId: Long = 0L,
 )
 
 /**
@@ -82,8 +83,17 @@ class ShadowSequenceUi(
 
     suspend fun resolveStepDeckName(deckRef: String): String? {
         val id = resolveStepDeck(deckRef) ?: return null
-        return withCol { decks.get(id)?.name }
+        return deckName(id)
     }
+
+    suspend fun deckName(deckId: Long): String? = withCol { decks.get(deckId)?.name }
+
+    suspend fun allDeckNames(): Map<Long, String> =
+        withCol {
+            decks
+                .allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
+                .associate { it.id to it.name }
+        }
 
     /**
      * Deck picker entries: every actual deck plus dynamic first-child references.
@@ -96,8 +106,8 @@ class ShadowSequenceUi(
                     .allNamesAndIds(skipEmptyDefault = false, includeFiltered = true)
                     .map { entry -> Triple(entry.name, entry.id, decks.isFiltered(entry.id)) }
             val choices = mutableListOf<ShadowDeckChoice>()
-            entries.forEach { (name, _, _) ->
-                choices += ShadowDeckChoice(name, null, false, name)
+            entries.forEach { (name, id, _) ->
+                choices += ShadowDeckChoice(name, null, false, name, deckId = id)
             }
             entries.forEach { (parentName, parentId, _) ->
                 val prefix = "$parentName::"

@@ -13,7 +13,10 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class ShadowIntentStep(
-    val deckRef: String,
+    /** Legacy name/dynamic reference used while migrating old configs. */
+    val deckRef: String = "",
+    /** Persisted stable deck id; preferred whenever non-zero. */
+    val deckId: Long = 0L,
     /** Number of cards per round; 0 means the whole deck once. */
     val count: Int = 1,
     /** Rebuild from the original search the first time this deck is used in the run. */
@@ -40,15 +43,15 @@ object ShadowIntentDefaults {
                 repeat = true,
                 steps =
                     listOf(
-                        ShadowIntentStep(ShadowSequenceCatalog.EVERY_DECK_NAME, ShadowSequenceCatalog.LEAVE_EVERY_BATCH),
-                        ShadowIntentStep(ShadowSequenceCatalog.DAILY_DECK_NAME, ShadowSequenceCatalog.LEAVE_DAILY_BATCH),
+                        ShadowIntentStep(deckRef = ShadowSequenceCatalog.EVERY_DECK_NAME, count = ShadowSequenceCatalog.LEAVE_EVERY_BATCH),
+                        ShadowIntentStep(deckRef = ShadowSequenceCatalog.DAILY_DECK_NAME, count = ShadowSequenceCatalog.LEAVE_DAILY_BATCH),
                     ),
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.MIXED_DECKS_CYCLE,
                 title = "混合卡组循环",
                 repeat = true,
-                steps = ShadowSequenceCatalog.MIXED_DECKS.map { ShadowIntentStep(it, 1) },
+                steps = ShadowSequenceCatalog.MIXED_DECKS.map { ShadowIntentStep(deckRef = it, count = 1) },
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.ARRIVE_HOME,
@@ -56,15 +59,21 @@ object ShadowIntentDefaults {
                 repeat = true,
                 steps =
                     listOf(
-                        ShadowIntentStep(ShadowSequenceCatalog.FAMILY_EVERYDAY_NAME, ShadowSequenceCatalog.ARRIVE_EVERY_BATCH),
-                        ShadowIntentStep(ShadowSequenceCatalog.FAMILY_DECK_NAME, ShadowSequenceCatalog.ARRIVE_FAMILY_BATCH),
+                        ShadowIntentStep(
+                            deckRef = ShadowSequenceCatalog.FAMILY_EVERYDAY_NAME,
+                            count = ShadowSequenceCatalog.ARRIVE_EVERY_BATCH,
+                        ),
+                        ShadowIntentStep(
+                            deckRef = ShadowSequenceCatalog.FAMILY_DECK_NAME,
+                            count = ShadowSequenceCatalog.ARRIVE_FAMILY_BATCH,
+                        ),
                     ),
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.BEDTIME,
                 title = "睡前",
                 repeat = false,
-                steps = ShadowSequenceCatalog.BEDTIME_DECKS.map { ShadowIntentStep(it, 0) },
+                steps = ShadowSequenceCatalog.BEDTIME_DECKS.map { ShadowIntentStep(deckRef = it, count = 0) },
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.BOARD_COMMON_SENSE,
@@ -72,15 +81,18 @@ object ShadowIntentDefaults {
                 repeat = true,
                 steps =
                     listOf(
-                        ShadowIntentStep("${FIRST_FILTERED_CHILD_PREFIX}${ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME}", 3),
-                        ShadowIntentStep(ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME, 1),
+                        ShadowIntentStep(
+                            deckRef = "${FIRST_FILTERED_CHILD_PREFIX}${ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME}",
+                            count = 3,
+                        ),
+                        ShadowIntentStep(deckRef = ShadowSequenceCatalog.COMMON_SENSE_DECK_NAME, count = 1),
                     ),
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.ALIGHT_COMPOSITION,
                 title = "下车构图",
                 repeat = false,
-                steps = listOf(ShadowIntentStep(ShadowSequenceCatalog.COMPOSITION_DECK_NAME, 0)),
+                steps = listOf(ShadowIntentStep(deckRef = ShadowSequenceCatalog.COMPOSITION_DECK_NAME, count = 0)),
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.LUNCH_MALIN,
@@ -88,15 +100,18 @@ object ShadowIntentDefaults {
                 repeat = true,
                 steps =
                     listOf(
-                        ShadowIntentStep("${FIRST_FILTERED_CHILD_PREFIX}${ShadowSequenceCatalog.LUNCH_PARENT_DECK_NAME}", 3),
-                        ShadowIntentStep(ShadowSequenceCatalog.MALIN_DECK_NAME, 1),
+                        ShadowIntentStep(
+                            deckRef = "${FIRST_FILTERED_CHILD_PREFIX}${ShadowSequenceCatalog.LUNCH_PARENT_DECK_NAME}",
+                            count = 3,
+                        ),
+                        ShadowIntentStep(deckRef = ShadowSequenceCatalog.MALIN_DECK_NAME, count = 1),
                     ),
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.DINNER_COMPUTER_COMMON,
                 title = "晚饭交替",
                 repeat = true,
-                steps = ShadowSequenceCatalog.DINNER_DECKS.map { ShadowIntentStep(it, 1) },
+                steps = ShadowSequenceCatalog.DINNER_DECKS.map { ShadowIntentStep(deckRef = it, count = 1) },
             ),
             ShadowIntentSpec(
                 sequence = ShadowSequenceCatalog.MEDITATION,
@@ -104,8 +119,14 @@ object ShadowIntentDefaults {
                 repeat = true,
                 steps =
                     listOf(
-                        ShadowIntentStep(ShadowSequenceCatalog.MEDITATION_CORE_DECK_NAME, ShadowSequenceCatalog.MEDITATION_CORE_BATCH),
-                        ShadowIntentStep(ShadowSequenceCatalog.MEDITATION_DECK_NAME, ShadowSequenceCatalog.MEDITATION_MAIN_BATCH),
+                        ShadowIntentStep(
+                            deckRef = ShadowSequenceCatalog.MEDITATION_CORE_DECK_NAME,
+                            count = ShadowSequenceCatalog.MEDITATION_CORE_BATCH,
+                        ),
+                        ShadowIntentStep(
+                            deckRef = ShadowSequenceCatalog.MEDITATION_DECK_NAME,
+                            count = ShadowSequenceCatalog.MEDITATION_MAIN_BATCH,
+                        ),
                     ),
             ),
             ShadowIntentSpec(
@@ -115,7 +136,7 @@ object ShadowIntentDefaults {
                 steps =
                     ShadowSequenceCatalog.MORNING_DECKS
                         .zip(ShadowSequenceCatalog.MORNING_CARD_LIMITS)
-                        .map { (deck, count) -> ShadowIntentStep(deck, count) },
+                        .map { (deck, count) -> ShadowIntentStep(deckRef = deck, count = count) },
             ),
         )
 }
@@ -175,3 +196,29 @@ suspend fun ShadowSequenceUi.resolveStepDeck(deckRef: String): Long? =
             resolveFirstChild(deckRef.removePrefix(ShadowIntentDefaults.FIRST_CHILD_PREFIX), filteredOnly = false)
         else -> resolveDeck(deckRef)
     }
+
+/** Resolve legacy name-based steps to stable deck ids once, then persist the result. */
+object ShadowIntentMaterializer {
+    suspend fun materialize(
+        spec: ShadowIntentSpec,
+        sequenceUi: ShadowSequenceUi,
+    ): ShadowIntentSpec =
+        spec.copy(
+            steps =
+                spec.steps.map { step ->
+                    if (step.deckId != 0L ||
+                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) ||
+                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
+                    ) {
+                        step
+                    } else {
+                        sequenceUi.resolveDeck(step.deckRef)?.let { id ->
+                            step.copy(deckRef = "", deckId = id)
+                        } ?: step
+                    }
+                },
+        )
+}
+
+suspend fun ShadowSequenceUi.resolveStepDeck(step: ShadowIntentStep): Long? =
+    if (step.deckId != 0L) step.deckId else resolveStepDeck(step.deckRef)

@@ -148,4 +148,5 @@ Clear the saved progress?</string>
     <string name="shadow_intent_editor_auto_child_resolved">Auto: first child of %1$s → %2$s</string>
     <string name="shadow_intent_editor_auto_filtered_resolved">Auto: first filtered child of %1$s → %2$s</string>
     <string name="shadow_intent_editor_full_rebuild">Full rebuild</string>
+    <string name="shadow_intent_editor_test">Test</string>
 </resources>
