@@ -582,6 +582,12 @@ class ShadowIntentActivity : AnkiActivity() {
         customSpec = spec
         customDecks = spec.steps.map { sequenceUi.resolveStepDeck(it) }
         customPlan = spec.steps.map { it.count.coerceAtLeast(0) }
+        val resolvedDecks = customDecks.filterNotNull()
+        if (resolvedDecks.size != resolvedDecks.toSet().size) {
+            ShadowLog.w(ShadowLog.TAG, "configured intent resolves duplicate decks sequence=${spec.sequence}")
+            fail(R.string.shadow_intent_duplicate_deck)
+            return
+        }
         customRebuildPolicies = spec.steps.map { it.rebuildPolicy }
         customRebuildKeys =
             spec.steps.map { step ->
