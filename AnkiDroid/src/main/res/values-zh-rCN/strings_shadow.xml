@@ -65,6 +65,13 @@
     <string name="shadow_intent_editor_no_decks">没有可用牌组。</string>
     <string name="shadow_intent_editor_auto_child_resolved">自动：%1$s 的第一个子卡组 → %2$s</string>
     <string name="shadow_intent_editor_auto_filtered_resolved">自动：%1$s 的第一个筛选子卡组 → %2$s</string>
-    <string name="shadow_intent_editor_full_rebuild">完整重建</string>
     <string name="shadow_intent_editor_test">测试</string>
+    <string name="shadow_intent_editor_rebuild_none">不主动重建</string>
+    <string name="shadow_intent_editor_rebuild_every_entry">每次进入时重建</string>
+    <string name="shadow_intent_editor_rebuild_daily">每天首次进入时重建</string>
+    <string name="shadow_intent_editor_insert_before">＋ 在此前插入</string>
+    <string name="shadow_intent_editor_reset_daily">重置每日重建记录</string>
+    <string name="shadow_intent_editor_confirm_reset_daily">清空已记录的所有每日首次重建日期？</string>
+    <string name="shadow_intent_editor_daily_reset">每日重建记录已清空。</string>
+    <string name="shadow_intent_duplicate_deck">同一个意图里不能重复选择同一个牌组。</string>
 </resources>

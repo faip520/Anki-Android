@@ -9,6 +9,8 @@ import androidx.fragment.app.FragmentActivity
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.shadow.intent.ShadowIntentDefaults
+import com.ichi2.anki.shadow.intent.ShadowIntentRebuildStateStore
+import com.ichi2.anki.shadow.intent.ShadowRebuildPolicy
 import com.ichi2.anki.shadow.intent.resolveStepDeck
 import com.ichi2.anki.study.StudyAvailability
 import com.ichi2.anki.study.currentDeckStudyState
@@ -36,6 +38,7 @@ class ShadowSequenceUi(
     private val activity: FragmentActivity,
 ) {
     private val manager = ShadowRoundManager(activity)
+    private val rebuildState = ShadowIntentRebuildStateStore(activity)
     private val prepared = mutableSetOf<DeckId>()
     private val unavailable = mutableSetOf<DeckId>()
 
@@ -158,22 +161,35 @@ class ShadowSequenceUi(
     /** Prepare a deck once for this intent run, including conflict reclamation. */
     suspend fun prepare(
         deckId: DeckId,
-        forceFullRebuild: Boolean = false,
+        rebuildPolicy: ShadowRebuildPolicy = ShadowRebuildPolicy.NONE,
+        stateKey: String = "",
     ): Boolean {
         if (deckId in unavailable) return false
         if (deckId in prepared) return true
         prepared += deckId
+        val filtered = withCol { decks.isFiltered(deckId) }
+        val force =
+            filtered &&
+                when (rebuildPolicy) {
+                    ShadowRebuildPolicy.NONE -> false
+                    ShadowRebuildPolicy.EVERY_ENTRY -> true
+                    ShadowRebuildPolicy.DAILY_FIRST ->
+                        rebuildState.lastSuccessfulDate(stateKey) != rebuildState.today()
+                }
         val ready =
-            if (withCol { decks.isFiltered(deckId) }) {
+            if (filtered) {
                 ShadowRoundUi.prepareFilteredDeckForReview(
                     activity,
                     deckId,
-                    forceFullRebuild = forceFullRebuild,
+                    forceFullRebuild = force,
                 )
             } else {
                 ShadowRoundUi.prepareNormalDeckForReview(activity, deckId)
                 normalDeckAvailable(deckId)
             }
+        if (force && ready) {
+            rebuildState.markSuccessful(stateKey)
+        }
         if (!ready) unavailable += deckId
         return ready
     }
@@ -193,8 +209,13 @@ class ShadowSequenceUi(
 
     suspend fun isUsable(
         deckId: DeckId,
-        forceFullRebuild: Boolean = false,
-    ): Boolean = prepare(deckId, forceFullRebuild) && hasCards(deckId)
+        rebuildPolicy: ShadowRebuildPolicy = ShadowRebuildPolicy.NONE,
+        stateKey: String = "",
+    ): Boolean = prepare(deckId, rebuildPolicy, stateKey) && hasCards(deckId)
+
+    fun clearDailyRebuildState() {
+        rebuildState.clear()
+    }
 
     fun markUnavailable(deckId: DeckId) {
         unavailable += deckId

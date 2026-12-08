@@ -6,6 +6,7 @@
 package com.ichi2.anki.shadow
 
 import com.ichi2.anki.shadow.intent.ShadowIntentDefaults
+import com.ichi2.anki.shadow.intent.ShadowRebuildPolicy
 import com.ichi2.anki.shadow.intent.ShadowSequenceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,7 +25,7 @@ class ShadowIntentConfigTest {
             assertTrue(spec.steps.isNotEmpty())
             spec.steps.forEach {
                 assertTrue(it.count >= 0)
-                assertEquals(false, it.forceFullRebuild)
+                assertEquals(ShadowRebuildPolicy.NONE, it.rebuildPolicy)
             }
         }
     }

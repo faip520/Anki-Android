@@ -147,6 +147,13 @@ Clear the saved progress?</string>
     <string name="shadow_intent_editor_no_decks">No decks are available.</string>
     <string name="shadow_intent_editor_auto_child_resolved">Auto: first child of %1$s → %2$s</string>
     <string name="shadow_intent_editor_auto_filtered_resolved">Auto: first filtered child of %1$s → %2$s</string>
-    <string name="shadow_intent_editor_full_rebuild">Full rebuild</string>
     <string name="shadow_intent_editor_test">Test</string>
+    <string name="shadow_intent_editor_rebuild_none">No active rebuild</string>
+    <string name="shadow_intent_editor_rebuild_every_entry">Rebuild on every entry</string>
+    <string name="shadow_intent_editor_rebuild_daily">Rebuild once per day</string>
+    <string name="shadow_intent_editor_insert_before">＋ Insert before</string>
+    <string name="shadow_intent_editor_reset_daily">Reset daily rebuild state</string>
+    <string name="shadow_intent_editor_confirm_reset_daily">Reset all recorded daily rebuild dates?</string>
+    <string name="shadow_intent_editor_daily_reset">Daily rebuild state cleared.</string>
+    <string name="shadow_intent_duplicate_deck">The same deck cannot appear more than once in one intent.</string>
 </resources>

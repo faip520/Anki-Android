@@ -21,6 +21,7 @@ import com.ichi2.anki.shadow.ShadowSequenceUi
 import com.ichi2.anki.shadow.intent.ShadowIntentMaterializer
 import com.ichi2.anki.shadow.intent.ShadowIntentSpec
 import com.ichi2.anki.shadow.intent.ShadowIntentStore
+import com.ichi2.anki.shadow.intent.ShadowRebuildPolicy
 import com.ichi2.anki.shadow.intent.resolveStepDeck
 import kotlinx.coroutines.Job
 import timber.log.Timber
@@ -73,7 +74,8 @@ class ShadowIntentActivity : AnkiActivity() {
     private var customSpec: ShadowIntentSpec? = null
     private var customDecks: List<DeckId?> = emptyList()
     private var customPlan: List<Int> = emptyList()
-    private var customForceFullRebuild: List<Boolean> = emptyList()
+    private var customRebuildPolicies: List<ShadowRebuildPolicy> = emptyList()
+    private var customRebuildKeys: List<String> = emptyList()
     private var customRemaining: MutableList<Int> = mutableListOf()
     private var customStepIndex = 0
     private var customFullStep = false
@@ -218,7 +220,8 @@ class ShadowIntentActivity : AnkiActivity() {
         customSpec = null
         customDecks = emptyList()
         customPlan = emptyList()
-        customForceFullRebuild = emptyList()
+        customRebuildPolicies = emptyList()
+        customRebuildKeys = emptyList()
         customRemaining = mutableListOf()
         customStepIndex = 0
         customFullStep = false
@@ -579,7 +582,22 @@ class ShadowIntentActivity : AnkiActivity() {
         customSpec = spec
         customDecks = spec.steps.map { sequenceUi.resolveStepDeck(it) }
         customPlan = spec.steps.map { it.count.coerceAtLeast(0) }
-        customForceFullRebuild = spec.steps.map { it.forceFullRebuild }
+        customRebuildPolicies = spec.steps.map { it.rebuildPolicy }
+        customRebuildKeys =
+            spec.steps.map { step ->
+                val deckKey =
+                    when {
+                        step.deckId != 0L -> "deck:${step.deckId}"
+                        step.parentDeckId != 0L -> "parent:${step.parentDeckId}:${step.dynamicKind}"
+                        else -> "ref:${step.deckRef}"
+                    }
+                "${spec.sequence}|$deckKey"
+            }
+        if (customRebuildKeys.size != customRebuildKeys.toSet().size) {
+            ShadowLog.w(ShadowLog.TAG, "configured intent has duplicate decks sequence=${spec.sequence}")
+            fail(R.string.shadow_intent_duplicate_deck)
+            return
+        }
         ShadowLog.i(
             ShadowLog.TAG,
             "custom:start sequence=${spec.sequence} repeat=${spec.repeat} steps=${spec.steps.size}",
@@ -612,7 +630,11 @@ class ShadowIntentActivity : AnkiActivity() {
             }
             val deckId = customDecks[index]
             if (deckId == null ||
-                !sequenceUi.isUsable(deckId, customForceFullRebuild.getOrElse(index) { false })
+                !sequenceUi.isUsable(
+                    deckId,
+                    customRebuildPolicies.getOrElse(index) { ShadowRebuildPolicy.NONE },
+                    customRebuildKeys.getOrElse(index) { "" },
+                )
             ) {
                 customRemaining[index] = 0
                 customStepIndex++

@@ -23,8 +23,9 @@ data class ShadowIntentStep(
     val dynamicKind: String = "",
     /** Number of cards per round; 0 means the whole deck once. */
     val count: Int = 1,
-    /** Rebuild from the original search the first time this deck is used in the run. */
+    /** Legacy boolean migrated to [rebuildPolicy]. */
     val forceFullRebuild: Boolean = false,
+    val rebuildPolicy: ShadowRebuildPolicy = ShadowRebuildPolicy.NONE,
 )
 
 @Serializable
@@ -212,21 +213,31 @@ object ShadowIntentMaterializer {
         spec.copy(
             steps =
                 spec.steps.map { step ->
+                    val migrated =
+                        if (step.forceFullRebuild && step.rebuildPolicy == ShadowRebuildPolicy.NONE) {
+                            step.copy(forceFullRebuild = false, rebuildPolicy = ShadowRebuildPolicy.EVERY_ENTRY)
+                        } else {
+                            step
+                        }
                     when {
-                        step.deckId != 0L || step.parentDeckId != 0L -> step
-                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX) -> {
-                            val parent = step.deckRef.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
+                        migrated.deckId != 0L || migrated.parentDeckId != 0L -> migrated
+                        migrated.deckRef.startsWith(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX) -> {
+                            val parent = migrated.deckRef.removePrefix(ShadowIntentDefaults.FIRST_FILTERED_CHILD_PREFIX)
                             sequenceUi.resolveDeck(parent)?.let { id ->
-                                step.copy(deckRef = "", parentDeckId = id, dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD)
-                            } ?: step
+                                migrated.copy(
+                                    deckRef = "",
+                                    parentDeckId = id,
+                                    dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_FILTERED_CHILD,
+                                )
+                            } ?: migrated
                         }
-                        step.deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) -> {
-                            val parent = step.deckRef.removePrefix(ShadowIntentDefaults.FIRST_CHILD_PREFIX)
+                        migrated.deckRef.startsWith(ShadowIntentDefaults.FIRST_CHILD_PREFIX) -> {
+                            val parent = migrated.deckRef.removePrefix(ShadowIntentDefaults.FIRST_CHILD_PREFIX)
                             sequenceUi.resolveDeck(parent)?.let { id ->
-                                step.copy(deckRef = "", parentDeckId = id, dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_CHILD)
-                            } ?: step
+                                migrated.copy(deckRef = "", parentDeckId = id, dynamicKind = ShadowIntentDefaults.DYNAMIC_FIRST_CHILD)
+                            } ?: migrated
                         }
-                        else -> sequenceUi.resolveDeck(step.deckRef)?.let { id -> step.copy(deckRef = "", deckId = id) } ?: step
+                        else -> sequenceUi.resolveDeck(migrated.deckRef)?.let { id -> migrated.copy(deckRef = "", deckId = id) } ?: migrated
                     }
                 },
         )
