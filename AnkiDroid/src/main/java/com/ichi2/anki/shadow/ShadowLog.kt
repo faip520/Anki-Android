@@ -45,8 +45,12 @@ object ShadowLog {
             if (initialized) return
             val dir = logDir(context).apply { mkdirs() }
             val cacheDir = File(context.filesDir, "xlog-cache").apply { mkdirs() }
-            System.loadLibrary("c++_shared")
-            System.loadLibrary("marsxlog")
+            val nativeReady =
+                runCatching {
+                    System.loadLibrary("c++_shared")
+                    System.loadLibrary("marsxlog")
+                }.isSuccess
+            if (!nativeReady) return
             val xlog = Xlog()
             Log.setLogImp(xlog)
             Log.setConsoleLogOpen(android.util.Log.isLoggable(TAG, android.util.Log.DEBUG))

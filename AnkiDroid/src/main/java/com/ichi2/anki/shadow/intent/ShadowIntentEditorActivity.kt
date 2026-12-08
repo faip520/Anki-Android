@@ -496,31 +496,39 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                 deckButton,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
             )
-            val controls =
+            val countRow =
                 LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-            controls.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
-            controls.addView(
+            countRow.addView(count, LinearLayout.LayoutParams(72.dp(), LinearLayout.LayoutParams.WRAP_CONTENT))
+            view.addView(countRow)
+            view.addView(
                 rebuildPolicy,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
             )
-            controls.addView(
+            val actions =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+            actions.addView(
                 Button(context).apply {
                     text = "↑"
                     isAllCaps = false
                     setOnClickListener { onMoveUp?.invoke() }
                 },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
-            controls.addView(
+            actions.addView(
                 Button(context).apply {
                     text = "↓"
                     isAllCaps = false
                     setOnClickListener { onMoveDown?.invoke() }
                 },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
-            controls.addView(
+            actions.addView(
                 Button(context).apply {
                     text = "−"
                     isAllCaps = false
@@ -532,8 +540,9 @@ class ShadowIntentEditorActivity : AnkiActivity() {
                         dynamicKind = ""
                     }
                 },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
-            view.addView(controls)
+            view.addView(actions)
         }
 
         private fun refreshName() {
